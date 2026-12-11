@@ -22,9 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.step.domain.CalibrationInfo
 import com.step.domain.Profile
 import com.step.healthconnect.HealthUiState
 import com.step.miui.MiuiUiState
+import com.step.ui.walk.calibrationDetail
+import com.step.ui.walk.calibrationHeadline
 import com.step.domain.StrideModel
 import java.time.Instant
 import java.time.ZoneId
@@ -35,6 +38,8 @@ import java.util.Locale
 fun SettingsContent(
     profile: Profile,
     onChange: (Profile) -> Unit,
+    calibration: CalibrationInfo,
+    onResetCalibration: () -> Unit,
     health: HealthUiState,
     onConnectHealth: () -> Unit,
     onSyncHealth: () -> Unit,
@@ -52,7 +57,7 @@ fun SettingsContent(
     ) {
         Text("Settings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
         Card("Profile") { ProfileForm(profile, onChange) }
-        Card("Stride") { StrideSection(profile, onChange) }
+        Card("Stride") { StrideSection(profile, calibration, onChange, onResetCalibration) }
         if (miui != MiuiUiState.Hidden) Card("Xiaomi step history") { MiuiSection(miui, onReimportMiui) }
         Card("Health Connect") { HealthSection(health, onConnectHealth, onSyncHealth, onReimportHealth) }
         Card("Keep the live count fresh") { BackgroundSection(manufacturer, onOpenBackgroundSetting) }
@@ -60,19 +65,35 @@ fun SettingsContent(
 }
 
 @Composable
-private fun StrideSection(profile: Profile, onChange: (Profile) -> Unit) {
+private fun StrideSection(
+    profile: Profile,
+    calibration: CalibrationInfo,
+    onChange: (Profile) -> Unit,
+    onReset: () -> Unit,
+) {
     var manual by rememberSaveable { mutableStateOf(profile.manualStrideCm?.let(::formatNumber).orEmpty()) }
     val stride = StrideModel.strideMeters(profile, StrideModel.DEFAULT_CADENCE) * 100
     Text(
         "Walking stride: %.1f cm".format(stride),
         style = MaterialTheme.typography.titleMedium,
     )
-    Text(
-        if (profile.manualStrideCm != null) "Using your custom stride."
-        else "Estimated from your height, adjusted by GPS walks (x%.2f).".format(profile.strideCalibration),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    if (profile.manualStrideCm != null) {
+        Text(
+            "Using your custom stride.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    } else {
+        Text(
+            "Calibration x%.2f - %s".format(profile.strideCalibration, calibrationHeadline(calibration)),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            calibrationDetail(calibration),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     NumberField(
         value = manual,
         label = "Custom stride (cm, optional)",
@@ -85,8 +106,8 @@ private fun StrideSection(profile: Profile, onChange: (Profile) -> Unit) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(
-            onClick = { onChange(profile.copy(strideCalibration = 1f, strideSlope = 0f)) },
-            enabled = profile.strideCalibration != 1f || profile.strideSlope != 0f,
+            onClick = onReset,
+            enabled = profile.strideCalibration != 1f || profile.strideSlope != 0f || calibration.walks > 0,
         ) { Text("Reset calibration") }
     }
 }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.step.data.ProfileRepository
 import com.step.data.WalkRepository
 import com.step.data.WalkSessionEntity
+import com.step.domain.CalibrationInfo
 import com.step.domain.Split
 import com.step.domain.SpeedPoint
 import com.step.domain.WalkMath
@@ -31,6 +32,7 @@ data class WalkUiState(
     val active: WalkState.Active? = null,
     val recent: List<WalkSummary> = emptyList(),
     val calibration: Float = 1f,
+    val calibrationInfo: CalibrationInfo = CalibrationInfo.NONE,
     val manualStride: Boolean = false,
 )
 
@@ -47,12 +49,19 @@ class WalkViewModel(
     private val recorder: WalkRecorder,
     walks: WalkRepository,
     profiles: ProfileRepository,
+    calibration: StrideCalibrationUpdater,
 ) : ViewModel() {
-    val state: StateFlow<WalkUiState> = combine(recorder.state, walks.observeSessions(), profiles.profile) { walk, sessions, profile ->
+    val state: StateFlow<WalkUiState> = combine(
+        recorder.state,
+        walks.observeSessions(),
+        profiles.profile,
+        calibration.observeInfo(),
+    ) { walk, sessions, profile, info ->
         WalkUiState(
             active = walk as? WalkState.Active,
             recent = sessions.map { it.toSummary() },
             calibration = profile.strideCalibration,
+            calibrationInfo = info,
             manualStride = profile.manualStrideCm != null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WalkUiState())

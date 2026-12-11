@@ -208,7 +208,7 @@ private fun WalkRoute(container: AppContainer, padding: PaddingValues) {
     val id = openWalk
     if (id == null) {
         val viewModel = viewModel<WalkViewModel>(factory = viewModelFactory {
-            initializer { WalkViewModel(container.walkRecorder, container.walks, container.profiles) }
+            initializer { WalkViewModel(container.walkRecorder, container.walks, container.profiles, container.strideCalibration) }
         })
         val state by viewModel.state.collectAsStateWithLifecycle()
         WalkContent(
@@ -242,7 +242,7 @@ private fun WalkRoute(container: AppContainer, padding: PaddingValues) {
 @Composable
 private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
     val viewModel = viewModel<SettingsViewModel>(factory = viewModelFactory {
-        initializer { SettingsViewModel(container.profiles) }
+        initializer { SettingsViewModel(container.profiles, container.strideCalibration) }
     })
     val health = viewModel<HealthConnectViewModel>(factory = viewModelFactory {
         initializer { HealthConnectViewModel(container.healthSync, container.profiles) }
@@ -257,12 +257,15 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
         miui.refresh()
     }
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val calibration by viewModel.calibrationInfo.collectAsStateWithLifecycle()
     val miuiState by miui.state.collectAsStateWithLifecycle()
     val healthState by health.state.collectAsStateWithLifecycle()
     profile?.let {
         SettingsContent(
             profile = it,
             onChange = viewModel::update,
+            calibration = calibration,
+            onResetCalibration = viewModel::resetCalibration,
             health = healthState,
             onConnectHealth = { launcher.launch(HealthPermissions.ALL) },
             onSyncHealth = { health.syncNow() },

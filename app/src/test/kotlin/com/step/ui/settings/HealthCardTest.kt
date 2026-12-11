@@ -2,11 +2,14 @@ package com.step.ui.settings
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.step.domain.CalibrationInfo
+import com.step.domain.Confidence
 import com.step.domain.Profile
 import com.step.healthconnect.HealthUiState
 import com.step.miui.MiuiUiState
@@ -31,13 +34,18 @@ class HealthCardTest {
     private var manufacturer = "samsung"
     private var miui: MiuiUiState = MiuiUiState.Hidden
     private var miuiReimport = 0
+    private var resets = 0
+    private var calibration = CalibrationInfo.NONE
+    private var profile = Profile()
     private val opened = mutableListOf<GuidanceAction>()
 
     private fun show(state: HealthUiState) = rule.setContent {
         StepTheme(dynamicColor = false) {
             SettingsContent(
-                profile = Profile(),
+                profile = profile,
                 onChange = {},
+                calibration = calibration,
+                onResetCalibration = { resets++ },
                 health = state,
                 onConnectHealth = { connect++ },
                 onSyncHealth = { sync++ },
@@ -145,6 +153,46 @@ class HealthCardTest {
         miui = MiuiUiState.Ready(lastSyncMillis = 1L, syncing = false, failed = true)
         show(HealthUiState.Loading)
         rule.onNodeWithText("Import failed. Try again.").assertIsDisplayed()
+    }
+
+    @Test
+    fun strideSectionShowsConfidence() {
+        profile = Profile(strideCalibration = 1.05f)
+        calibration = CalibrationInfo(5, 95, 115, Confidence.HIGH)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Calibration x1.05 - Well calibrated").assertIsDisplayed()
+        rule.onNodeWithText("From 5 walks, at 95 to 115 steps/min.").assertIsDisplayed()
+    }
+
+    @Test
+    fun uncalibratedStrideExplainsHowToCalibrate() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Calibration x1.00 - Not calibrated yet").assertIsDisplayed()
+        rule.onNodeWithText("Reset calibration").assertIsNotEnabled()
+    }
+
+    @Test
+    fun resetCalibrationCallsBack() {
+        profile = Profile(strideCalibration = 1.08f, strideSlope = 0.002f)
+        calibration = CalibrationInfo(3, 95, 110, Confidence.MEDIUM)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Reset calibration").performClick()
+        assertEquals(1, resets)
+    }
+
+    @Test
+    fun resetIsOfferedWhenOnlyWalksExist() {
+        calibration = CalibrationInfo(1, 100, 100, Confidence.LOW)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Reset calibration").assertIsEnabled()
+    }
+
+    @Test
+    fun customStrideHidesCalibrationDetails() {
+        profile = Profile(manualStrideCm = 78f)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Using your custom stride.").assertIsDisplayed()
+        rule.onNodeWithText("Calibration x1.00 - Not calibrated yet").assertDoesNotExist()
     }
 
     @Test

@@ -9,10 +9,13 @@ import com.step.data.WalkSessionEntity
 import com.step.data.inMemoryDb
 import com.step.data.tempProfileRepository
 import com.step.domain.Calibration
+import com.step.domain.CalibrationInfo
+import com.step.domain.Confidence
 import com.step.domain.Profile
 import com.step.domain.StrideCalibrator
 import com.step.domain.StrideModel
 import com.step.domain.WalkSample
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -116,5 +119,27 @@ class StrideCalibrationUpdaterTest {
         val result = updater.apply()
         val newest20 = List(20) { sample(1.00) }
         assertEquals(StrideCalibrator.fit(profile, newest20)!!.factor, result.factor, 1e-6f)
+    }
+
+    @Test
+    fun infoReflectsSavedWalks() = runTest {
+        assertEquals(CalibrationInfo.NONE, updater.observeInfo().first())
+        save(sample(1.05), 1_000)
+        save(sample(1.07), 2_000)
+        val info = updater.observeInfo().first()
+        assertEquals(2, info.walks)
+        assertEquals(Confidence.LOW, info.confidence)
+    }
+
+    @Test
+    fun infoIgnoresWalksBeforeAResetAndManualStride() = runTest {
+        List(3) { save(sample(1.05), 1_000L * (it + 1)) }
+        assertEquals(3, updater.observeInfo().first().walks)
+        profiles.resetCalibration(50_000)
+        assertEquals(CalibrationInfo.NONE, updater.observeInfo().first())
+        save(sample(1.05), 60_000)
+        assertEquals(1, updater.observeInfo().first().walks)
+        profiles.save(profile.copy(manualStrideCm = 80f))
+        assertEquals(CalibrationInfo.NONE, updater.observeInfo().first())
     }
 }

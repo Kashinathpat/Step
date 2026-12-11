@@ -159,11 +159,19 @@ private fun StartCard(state: WalkUiState, locationGranted: Boolean, onRequestLoc
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(
-            if (state.manualStride) "Using your custom stride, so walks will not change it."
-            else "Stride calibration: x%.2f".format(state.calibration),
-            style = MaterialTheme.typography.labelLarge,
-        )
+        if (state.manualStride) {
+            Text("Using your custom stride, so walks will not change it.", style = MaterialTheme.typography.labelLarge)
+        } else {
+            Text(
+                "Stride calibration x%.2f - %s".format(state.calibration, calibrationHeadline(state.calibrationInfo)),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(
+                calibrationDetail(state.calibrationInfo),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (locationGranted) {
             Button(onClick = onStart, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Start walk") }
         } else {

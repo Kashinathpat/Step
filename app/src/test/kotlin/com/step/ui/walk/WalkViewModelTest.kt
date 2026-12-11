@@ -64,7 +64,7 @@ class WalkViewModelTest {
         walks = WalkRepository(db.walkDao())
         recorderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         recorder = WalkRecorder(FakeLocationSource(), FakeStepSensorSource(), walks, profiles, StrideCalibrationUpdater(walks, profiles), recorderScope)
-        viewModel = WalkViewModel(recorder, walks, profiles)
+        viewModel = WalkViewModel(recorder, walks, profiles, StrideCalibrationUpdater(walks, profiles))
     }
 
     @After
@@ -100,6 +100,15 @@ class WalkViewModelTest {
         val state = awaitState { it.recent.size == 2 }
         assertEquals(newest, state.recent.first().id)
         assertEquals(600_000, state.recent.first().durationMillis)
+    }
+
+    @Test
+    fun calibrationInfoCountsUsableWalksOnly() = runTest {
+        profiles.save(Profile(heightCm = 180f))
+        walks.save(WalkSessionEntity(startMillis = 1_000, endMillis = 800_000, distanceMeters = 1_000.0, steps = 1_217, movingMillis = 730_200, calibratedTo = 1.04f), emptyList())
+        walks.save(WalkSessionEntity(startMillis = 2_000, endMillis = 3_000, distanceMeters = 50.0, steps = 60, movingMillis = 40_000, calibratedTo = null), emptyList())
+        val info = awaitState { it.calibrationInfo.walks == 1 }.calibrationInfo
+        assertEquals(com.step.domain.Confidence.LOW, info.confidence)
     }
 
     @Test

@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.data.WalkSessionEntity
+import com.step.domain.CalibrationInfo
+import com.step.domain.Confidence
 import com.step.domain.SpeedPoint
 import com.step.domain.Split
 import com.step.domain.WalkSnapshot
@@ -62,7 +64,8 @@ class WalkContentTest {
         show(WalkUiState())
         rule.onNodeWithText("Start walk").performClick()
         assertEquals(1, started)
-        rule.onNodeWithText("Stride calibration: x1.00").assertIsDisplayed()
+        rule.onNodeWithText("Stride calibration x1.00 - Not calibrated yet").assertIsDisplayed()
+        rule.onNodeWithText("A GPS walk of 300 m or more tunes your stride.").assertIsDisplayed()
     }
 
     @Test
@@ -71,6 +74,13 @@ class WalkContentTest {
         rule.onNodeWithText("Allow location").performClick()
         assertEquals(1, requested)
         assertEquals(0, started)
+    }
+
+    @Test
+    fun calibrationConfidenceIsShown() {
+        show(WalkUiState(calibration = 1.06f, calibrationInfo = CalibrationInfo(4, 96, 112, Confidence.MEDIUM)))
+        rule.onNodeWithText("Stride calibration x1.06 - Fairly reliable").assertIsDisplayed()
+        rule.onNodeWithText("From 4 walks, at 96 to 112 steps/min.").assertIsDisplayed()
     }
 
     @Test
@@ -207,5 +217,22 @@ class WalkFormattingTest {
     @Test
     fun summaryOfTinyWalkHasNoPace() {
         assertEquals(0, WalkSessionEntity(1, 0, 10_000, 5.0, 5, 10_000, null).toSummary().paceMillisPerKm)
+    }
+}
+
+class CalibrationTextTest {
+    @Test
+    fun headlinesFollowConfidence() {
+        assertEquals("Not calibrated yet", calibrationHeadline(CalibrationInfo.NONE))
+        assertEquals("Rough estimate", calibrationHeadline(CalibrationInfo(1, 100, 100, Confidence.LOW)))
+        assertEquals("Fairly reliable", calibrationHeadline(CalibrationInfo(3, 90, 110, Confidence.MEDIUM)))
+        assertEquals("Well calibrated", calibrationHeadline(CalibrationInfo(8, 90, 120, Confidence.HIGH)))
+    }
+
+    @Test
+    fun detailDescribesWalksAndPaceRange() {
+        assertEquals("A GPS walk of 300 m or more tunes your stride.", calibrationDetail(CalibrationInfo.NONE))
+        assertEquals("From 1 walk, at about 102 steps/min.", calibrationDetail(CalibrationInfo(1, 102, 102, Confidence.LOW)))
+        assertEquals("From 6 walks, at 91 to 118 steps/min.", calibrationDetail(CalibrationInfo(6, 91, 118, Confidence.HIGH)))
     }
 }
