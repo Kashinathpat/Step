@@ -42,7 +42,7 @@ class StepRepositoryTest {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
         profiles = tempProfileRepository(folder.root)
         profiles.save(Profile(heightCm = 180f, weightKg = 70f, sex = Sex.MALE))
-        repo = StepRepository(db.stepDao(), profiles, zone = { zone })
+        repo = StepRepository(db.stepDao(), db.healthDao(), profiles, zone = { zone })
     }
 
     @After
@@ -116,5 +116,53 @@ class StepRepositoryTest {
         profiles.save(Profile(heightCm = 200f, weightKg = 70f, sex = Sex.MALE))
         val after = repo.observeDay(day).first().distanceMeters
         assertEquals(before * 200 / 180, after, 0.5)
+    }
+
+    private suspend fun putHc(date: LocalDate, hour: Int, steps: Int) {
+        db.healthDao().insertAll(listOf(HcHourEntity(at(date, hour), steps)))
+    }
+
+    @Test
+    fun healthOnlyDaysAppearWithDerivedStats() = runTest {
+        putHc(day, 8, 1500)
+        putHc(day, 18, 2500)
+        val stats = repo.observeDay(day).first()
+        assertEquals(4000, stats.steps)
+        assertEquals(3048.0, stats.distanceMeters, 2.0)
+        assertEquals(3, stats.splits.count { it.complete })
+    }
+
+    @Test
+    fun healthHourAndOwnHourAreNotDoubleCounted() = runTest {
+        repo.record(result(MinuteAllocation(at(day, 9, 5), 300, 120_000)))
+        putHc(day, 9, 280)
+        putHc(day, 10, 100)
+        assertEquals(400, repo.observeDay(day).first().steps)
+        putHc(day, 9, 450)
+        assertEquals(550, repo.observeDay(day).first().steps)
+    }
+
+    @Test
+    fun importedHistoryReducesInstallOffset() = runTest {
+        repo.addOffset(day, 1200)
+        putHc(day, 7, 900)
+        assertEquals(1200, repo.observeDay(day).first().steps)
+    }
+
+    @Test
+    fun hourlyChartUsesLargerSource() = runTest {
+        repo.record(result(MinuteAllocation(at(day, 9, 5), 300, 120_000)))
+        putHc(day, 9, 500)
+        putHc(day, 20, 60)
+        val hours = repo.observeHourly(day).first()
+        assertEquals(500, hours[9])
+        assertEquals(60, hours[20])
+    }
+
+    @Test
+    fun healthDataOutsideRangeIsIgnored() = runTest {
+        putHc(day.minusDays(1), 12, 700)
+        assertEquals(0, repo.observeDay(day).first().steps)
+        assertEquals(700, repo.observeDay(day.minusDays(1)).first().steps)
     }
 }

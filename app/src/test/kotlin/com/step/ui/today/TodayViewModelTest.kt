@@ -1,5 +1,6 @@
 package com.step.ui.today
 
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.data.StepDatabase
@@ -11,6 +12,7 @@ import com.step.domain.DeltaResult
 import com.step.domain.MinuteAllocation
 import com.step.domain.Profile
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -46,12 +48,13 @@ class TodayViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        steps = StepRepository(db.stepDao(), profiles, { zone }, { noon })
+        steps = StepRepository(db.stepDao(), db.healthDao(), profiles, { zone }, { noon })
         viewModel = TodayViewModel(steps, profiles)
     }
 
     @After
     fun tearDown() {
+        viewModel.viewModelScope.cancel()
         db.close()
         Dispatchers.resetMain()
     }

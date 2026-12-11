@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -22,12 +23,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.step.domain.Profile
+import com.step.healthconnect.HealthUiState
 import com.step.domain.StrideModel
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun SettingsContent(
     profile: Profile,
     onChange: (Profile) -> Unit,
+    health: HealthUiState,
+    onConnectHealth: () -> Unit,
+    onSyncHealth: () -> Unit,
+    onReimportHealth: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -38,6 +48,7 @@ fun SettingsContent(
         Text("Settings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
         Card("Profile") { ProfileForm(profile, onChange) }
         Card("Stride") { StrideSection(profile, onChange) }
+        Card("Health Connect") { HealthSection(health, onConnectHealth, onSyncHealth, onReimportHealth) }
     }
 }
 
@@ -72,6 +83,55 @@ private fun StrideSection(profile: Profile, onChange: (Profile) -> Unit) {
         ) { Text("Reset calibration") }
     }
 }
+
+@Composable
+private fun HealthSection(state: HealthUiState, onConnect: () -> Unit, onSync: () -> Unit, onReimport: () -> Unit) {
+    when (state) {
+        HealthUiState.Loading -> Text("Checking Health Connect...", style = MaterialTheme.typography.bodyMedium)
+        HealthUiState.Unavailable -> Text(
+            "Health Connect is not available on this phone.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        HealthUiState.UpdateRequired -> Text(
+            "Update Health Connect from the Play Store to import your step history.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        HealthUiState.NotConnected -> {
+            Text(
+                "Import your past steps from other apps and share the steps counted here.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(onClick = onConnect) { Text("Connect") }
+        }
+        is HealthUiState.Connected -> {
+            Text(
+                when {
+                    state.syncing -> "Syncing..."
+                    state.failed -> "Last sync failed. Try again."
+                    state.lastSyncMillis != null -> "Last synced " + formatSyncTime(state.lastSyncMillis)
+                    else -> "Connected"
+                },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (!state.canWrite) {
+                Text(
+                    "Write access is off, so steps counted here are not shared.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(onClick = onConnect) { Text("Grant access") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onSync, enabled = !state.syncing) { Text("Sync now") }
+                OutlinedButton(onClick = onReimport, enabled = !state.syncing) { Text("Re-import all") }
+            }
+        }
+    }
+}
+
+fun formatSyncTime(millis: Long, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String =
+    Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM, HH:mm", locale))
 
 @Composable
 private fun Card(title: String, content: @Composable () -> Unit) {

@@ -14,6 +14,8 @@ import com.step.data.StepRepository
 import com.step.data.inMemoryDb
 import com.step.data.tempProfileRepository
 import com.step.domain.CounterReading
+import com.step.healthconnect.FakeHealthDataSource
+import com.step.healthconnect.HealthConnectSync
 import com.step.tracking.FakeStepSensorSource
 import com.step.tracking.TrackingController
 import kotlinx.coroutines.runBlocking
@@ -21,6 +23,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -37,15 +40,18 @@ class WatchdogWorkerTest {
     private lateinit var db: StepDatabase
     private lateinit var source: FakeStepSensorSource
     private lateinit var steps: StepRepository
+    private lateinit var healthSync: HealthConnectSync
+    private val health = FakeHealthDataSource()
 
     @Before
     fun setUp() {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         db = inMemoryDb(app)
         val profiles = tempProfileRepository(folder.root)
-        steps = StepRepository(db.stepDao(), profiles)
+        steps = StepRepository(db.stepDao(), db.healthDao(), profiles)
         source = FakeStepSensorSource()
-        app.container = AppContainer(profiles, steps, source, TrackingController(source, steps))
+        healthSync = HealthConnectSync(health, db.healthDao(), db.stepDao(), profiles)
+        app.container = AppContainer(profiles, steps, source, TrackingController(source, steps), healthSync)
     }
 
     @After
@@ -60,6 +66,21 @@ class WatchdogWorkerTest {
         assertEquals(ListenableWorker.Result.success(), run())
         assertNull(runBlocking { steps.lastReading() })
         assertNull(shadowOf(app).nextStartedService)
+    }
+
+    @Test
+    fun syncsHealthConnectWhenPermitted() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        source.current = CounterReading(100, 1, System.currentTimeMillis(), 1_000)
+        run()
+        assertTrue(health.reads.isNotEmpty())
+    }
+
+    @Test
+    fun healthFailureDoesNotFailTheWorker() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        health.failReads = true
+        assertEquals(ListenableWorker.Result.success(), run())
     }
 
     @Test

@@ -13,7 +13,9 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +32,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.step.AppContainer
 import com.step.domain.Profile
+import com.step.healthconnect.AndroidHealthDataSource
+import com.step.healthconnect.HealthConnectViewModel
+import com.step.healthconnect.HealthPermissions
 import com.step.ui.history.DayDetailContent
 import com.step.ui.history.DayDetailViewModel
 import com.step.ui.history.HistoryContent
@@ -175,9 +180,24 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
     val viewModel = viewModel<SettingsViewModel>(factory = viewModelFactory {
         initializer { SettingsViewModel(container.profiles) }
     })
+    val health = viewModel<HealthConnectViewModel>(factory = viewModelFactory {
+        initializer { HealthConnectViewModel(container.healthSync, container.profiles) }
+    })
+    val launcher = rememberLauncherForActivityResult(AndroidHealthDataSource.permissionContract()) { health.refresh() }
+    LaunchedEffect(Unit) { health.refresh() }
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val healthState by health.state.collectAsStateWithLifecycle()
     profile?.let {
-        SettingsContent(it, viewModel::update, padding, Modifier.fillMaxSize())
+        SettingsContent(
+            profile = it,
+            onChange = viewModel::update,
+            health = healthState,
+            onConnectHealth = { launcher.launch(HealthPermissions.ALL) },
+            onSyncHealth = { health.syncNow() },
+            onReimportHealth = { health.syncNow(full = true) },
+            contentPadding = padding,
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 

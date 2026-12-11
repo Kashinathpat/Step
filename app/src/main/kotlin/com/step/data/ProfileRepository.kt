@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.step.domain.Profile
@@ -31,6 +32,8 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         )
     }
 
+    val lastHealthSync: Flow<Long?> = store.data.map { it[LAST_HEALTH_SYNC] }
+
     val onboarded: Flow<Boolean> = store.data.map { it[ONBOARDED] == 1 }
 
     suspend fun current(): Profile = profile.first()
@@ -51,6 +54,10 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         store.edit { it[CALIBRATION] = value }
     }
 
+    suspend fun setLastHealthSync(millis: Long) {
+        store.edit { it[LAST_HEALTH_SYNC] = millis }
+    }
+
     suspend fun markOnboarded() {
         store.edit { it[ONBOARDED] = 1 }
     }
@@ -63,5 +70,6 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val CALIBRATION = floatPreferencesKey("stride_calibration")
         val MANUAL_STRIDE = floatPreferencesKey("manual_stride_cm")
         val ONBOARDED = intPreferencesKey("onboarded")
+        val LAST_HEALTH_SYNC = longPreferencesKey("last_health_sync")
     }
 }

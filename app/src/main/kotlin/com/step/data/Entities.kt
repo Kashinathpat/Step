@@ -24,3 +24,9 @@ data class CounterStateEntity(
     val timeMillis: Long,
     val sinceBootMillis: Long,
 )
+
+@Entity(tableName = "hc_hour")
+data class HcHourEntity(
+    @PrimaryKey val hourStart: Long,
+    val steps: Int,
+)

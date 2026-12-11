@@ -10,9 +10,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.step.tracking.TrackingStarter
 import com.step.ui.StepRoot
 import com.step.ui.theme.StepTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var permissionGranted by mutableStateOf(false)
@@ -40,6 +42,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermission()
+        lifecycleScope.launch { runCatching { (application as StepApp).container.healthSync.sync() } }
     }
 
     private fun refreshPermission() {
