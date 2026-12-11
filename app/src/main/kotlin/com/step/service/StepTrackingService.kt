@@ -17,6 +17,7 @@ import com.step.R
 import com.step.StepApp
 import com.step.domain.DayStats
 import com.step.domain.Formatters
+import com.step.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,6 +57,7 @@ class StepTrackingService : Service() {
         scope.launch {
             container.steps.observeToday().collect {
                 notifications.notify(NOTIFICATION_ID, build(it))
+                runCatching { WidgetUpdater.update(applicationContext) }
                 delay(NOTIFICATION_INTERVAL_MILLIS)
             }
         }

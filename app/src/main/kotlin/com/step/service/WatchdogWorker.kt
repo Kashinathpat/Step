@@ -5,6 +5,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.step.StepApp
 import com.step.tracking.TrackingStarter
+import com.step.widget.WidgetUpdater
 
 class WatchdogWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -12,6 +13,7 @@ class WatchdogWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val container = (applicationContext as StepApp).container
         container.tracking.sync()
         runCatching { container.healthSync.sync() }
+        runCatching { WidgetUpdater.forceUpdate(applicationContext) }
         TrackingStarter.start(applicationContext)
         return Result.success()
     }
