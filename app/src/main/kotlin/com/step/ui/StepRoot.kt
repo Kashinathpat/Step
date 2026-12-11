@@ -1,0 +1,154 @@
+package com.step.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.step.AppContainer
+import com.step.domain.Profile
+import com.step.ui.onboarding.OnboardingContent
+import com.step.ui.settings.SettingsContent
+import com.step.ui.settings.SettingsViewModel
+import com.step.ui.today.TodayContent
+import com.step.ui.today.TodayViewModel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.LocalDateTime
+
+private enum class Tab(val label: String, val icon: ImageVector) {
+    Today("Today", Icons.Filled.DirectionsWalk),
+    Settings("Settings", Icons.Filled.Settings),
+}
+
+@Composable
+fun StepRoot(
+    container: AppContainer,
+    permissionGranted: Boolean,
+    onRequestPermission: () -> Unit,
+    onOnboardingFinished: () -> Unit,
+) {
+    val onboarded by container.profiles.onboarded.collectAsStateWithLifecycle(initialValue = null)
+    when (onboarded) {
+        null -> Box(Modifier.fillMaxSize())
+        false -> OnboardingRoute(container, permissionGranted, onRequestPermission, onOnboardingFinished)
+        true -> MainShell(container, permissionGranted, onRequestPermission)
+    }
+}
+
+@Composable
+private fun OnboardingRoute(
+    container: AppContainer,
+    permissionGranted: Boolean,
+    onRequestPermission: () -> Unit,
+    onFinished: () -> Unit,
+) {
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    var profile by remember { mutableStateOf(Profile()) }
+    val scope = rememberCoroutineScope()
+    OnboardingContent(
+        page = page,
+        permissionGranted = permissionGranted,
+        profile = profile,
+        onRequestPermission = onRequestPermission,
+        onProfileChange = { profile = it },
+        onNext = { page = 1 },
+        onBack = { page = 0 },
+        onFinish = {
+            scope.launch {
+                container.profiles.save(profile)
+                container.profiles.markOnboarded()
+                onFinished()
+            }
+        },
+    )
+}
+
+@Composable
+private fun MainShell(container: AppContainer, permissionGranted: Boolean, onRequestPermission: () -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                Tab.entries.forEach {
+                    NavigationBarItem(
+                        selected = tab == it,
+                        onClick = { tab = it },
+                        icon = { Icon(it.icon, contentDescription = null) },
+                        label = { Text(it.label) },
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        when (tab) {
+            Tab.Today -> TodayRoute(container, permissionGranted, onRequestPermission, padding)
+            Tab.Settings -> SettingsRoute(container, padding)
+        }
+    }
+}
+
+@Composable
+private fun TodayRoute(
+    container: AppContainer,
+    permissionGranted: Boolean,
+    onRequestPermission: () -> Unit,
+    padding: PaddingValues,
+) {
+    val viewModel = viewModel<TodayViewModel>(factory = viewModelFactory {
+        initializer { TodayViewModel(container.steps, container.profiles) }
+    })
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val now by produceMinuteClock()
+    TodayContent(
+        state = state,
+        date = now.toLocalDate(),
+        nowHour = now.hour,
+        permissionGranted = permissionGranted,
+        sensorAvailable = container.sensor.available,
+        onGrantPermission = onRequestPermission,
+        contentPadding = padding,
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
+    val viewModel = viewModel<SettingsViewModel>(factory = viewModelFactory {
+        initializer { SettingsViewModel(container.profiles) }
+    })
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    profile?.let {
+        SettingsContent(it, viewModel::update, padding, Modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun produceMinuteClock() = produceState(LocalDateTime.now()) {
+    while (true) {
+        delay(30_000)
+        value = LocalDateTime.now()
+    }
+}

@@ -14,7 +14,13 @@ class MainActivityTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun launches() {
-        rule.onNodeWithText("Step").assertIsDisplayed()
+    fun freshInstallShowsOnboarding() {
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithTextCount("Welcome to Step") > 0
+        }
+        rule.onNodeWithText("Welcome to Step").assertIsDisplayed()
     }
+
+    private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTextCount(text: String) =
+        onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().size
 }
