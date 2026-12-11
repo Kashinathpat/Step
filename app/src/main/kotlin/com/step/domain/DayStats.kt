@@ -1,6 +1,10 @@
 package com.step.domain
 
+import java.time.LocalDate
+
 data class MinuteSample(val minuteStart: Long, val steps: Int, val activeMillis: Long)
+
+data class DayTotal(val date: LocalDate, val stats: DayStats)
 
 data class DayStats(
     val steps: Int,

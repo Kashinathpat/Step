@@ -1,6 +1,7 @@
 package com.step.data
 
 import com.step.domain.CounterReading
+import com.step.domain.DayTotal
 import com.step.domain.DayStats
 import com.step.domain.DayStatsCalculator
 import com.step.domain.DeltaResult
@@ -16,8 +17,6 @@ import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-
-data class DayTotal(val date: LocalDate, val stats: DayStats)
 
 class StepRepository(
     private val dao: StepDao,

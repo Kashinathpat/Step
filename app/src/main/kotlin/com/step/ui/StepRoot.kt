@@ -1,9 +1,11 @@
 package com.step.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -12,7 +14,6 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.step.AppContainer
 import com.step.domain.Profile
+import com.step.ui.history.DayDetailContent
+import com.step.ui.history.DayDetailViewModel
+import com.step.ui.history.HistoryContent
+import com.step.ui.history.HistoryViewModel
 import com.step.ui.onboarding.OnboardingContent
 import com.step.ui.settings.SettingsContent
 import com.step.ui.settings.SettingsViewModel
@@ -36,10 +41,12 @@ import com.step.ui.today.TodayContent
 import com.step.ui.today.TodayViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 private enum class Tab(val label: String, val icon: ImageVector) {
     Today("Today", Icons.Filled.DirectionsWalk),
+    History("History", Icons.Filled.BarChart),
     Settings("Settings", Icons.Filled.Settings),
 }
 
@@ -105,6 +112,7 @@ private fun MainShell(container: AppContainer, permissionGranted: Boolean, onReq
     ) { padding ->
         when (tab) {
             Tab.Today -> TodayRoute(container, permissionGranted, onRequestPermission, padding)
+            Tab.History -> HistoryRoute(container, padding)
             Tab.Settings -> SettingsRoute(container, padding)
         }
     }
@@ -132,6 +140,34 @@ private fun TodayRoute(
         contentPadding = padding,
         modifier = Modifier.fillMaxSize(),
     )
+}
+
+@Composable
+private fun HistoryRoute(container: AppContainer, padding: PaddingValues) {
+    var openDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    val day = openDay?.let(LocalDate::ofEpochDay)
+    if (day == null) {
+        val viewModel = viewModel<HistoryViewModel>(factory = viewModelFactory {
+            initializer { HistoryViewModel(container.steps, container.profiles) }
+        })
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        HistoryContent(
+            state = state,
+            onPeriodChange = viewModel::setPeriod,
+            onPrevious = viewModel::previous,
+            onNext = viewModel::next,
+            onOpenDay = { openDay = it.toEpochDay() },
+            contentPadding = padding,
+            modifier = Modifier.fillMaxSize(),
+        )
+    } else {
+        BackHandler { openDay = null }
+        val viewModel = viewModel<DayDetailViewModel>(key = day.toString(), factory = viewModelFactory {
+            initializer { DayDetailViewModel(day, container.steps, container.profiles) }
+        })
+        val state by viewModel.state.collectAsStateWithLifecycle()
+        DayDetailContent(day, state, onBack = { openDay = null }, contentPadding = padding, modifier = Modifier.fillMaxSize())
+    }
 }
 
 @Composable

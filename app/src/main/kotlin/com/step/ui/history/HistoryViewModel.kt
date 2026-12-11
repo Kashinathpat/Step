@@ -1,0 +1,86 @@
+package com.step.ui.history
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.step.data.ProfileRepository
+import com.step.data.StepRepository
+import com.step.domain.DateRange
+import com.step.domain.DayStats
+import com.step.domain.DayTotal
+import com.step.domain.HistoryPeriods
+import com.step.domain.HistorySummary
+import com.step.domain.Period
+import com.step.ui.today.TodayState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.util.Locale
+import java.time.temporal.WeekFields
+
+data class HistoryState(
+    val period: Period = Period.WEEK,
+    val range: DateRange,
+    val today: LocalDate,
+    val days: List<DayTotal> = emptyList(),
+    val goal: Int = 8000,
+    val summary: HistorySummary? = null,
+    val canGoNext: Boolean = false,
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HistoryViewModel(
+    private val steps: StepRepository,
+    profiles: ProfileRepository,
+    private val firstDayOfWeek: DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek,
+) : ViewModel() {
+    private val period = MutableStateFlow(Period.WEEK)
+    private val offset = MutableStateFlow(0)
+
+    val state: StateFlow<HistoryState> = combine(period, offset) { p, o -> p to o }
+        .flatMapLatest { (p, o) ->
+            val today = steps.today()
+            val range = HistoryPeriods.range(p, o, today, firstDayOfWeek)
+            combine(steps.observeDays(range.start, range.end), profiles.profile) { days, profile ->
+                HistoryState(
+                    period = p,
+                    range = range,
+                    today = today,
+                    days = days,
+                    goal = profile.dailyGoal,
+                    summary = HistoryPeriods.summarize(days, profile.dailyGoal, today),
+                    canGoNext = o > 0,
+                )
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialState())
+
+    fun setPeriod(value: Period) {
+        period.value = value
+        offset.value = 0
+    }
+
+    fun previous() = offset.update { it + 1 }
+
+    fun next() = offset.update { (it - 1).coerceAtLeast(0) }
+
+    private fun initialState(): HistoryState {
+        val today = steps.today()
+        return HistoryState(range = HistoryPeriods.range(Period.WEEK, 0, today, firstDayOfWeek), today = today)
+    }
+}
+
+class DayDetailViewModel(date: LocalDate, steps: StepRepository, profiles: ProfileRepository) : ViewModel() {
+    val state: StateFlow<TodayState> = combine(
+        steps.observeDay(date),
+        steps.observeHourly(date),
+        profiles.profile,
+    ) { stats: DayStats, hourly, profile -> TodayState(stats, hourly, profile.dailyGoal) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState())
+}
