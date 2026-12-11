@@ -1,15 +1,15 @@
 package com.step.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsWalk
@@ -21,7 +21,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -31,8 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.step.domain.DayStats
 import com.step.domain.Formatters
-import com.step.domain.Split
-import com.step.ui.components.charts.BarChart
+import com.step.ui.theme.card
 
 @Composable
 fun StatGrid(stats: DayStats) {
@@ -67,80 +66,53 @@ fun StatGrid(stats: DayStats) {
 
 @Composable
 fun HourlyCard(hourly: List<Int>, defaultHour: Int?) {
-    var selected by rememberSaveable { mutableStateOf<Int?>(null) }
-    val labels = List(24) { if (it % 6 == 0) "%02d".format(it) else "" }
-    val pick = selected ?: defaultHour?.coerceIn(0, 23)
-    SectionCard("Steps by hour") {
-        Text(
-            if (pick == null) "Tap a bar for details"
-            else "%02d:00 - %s steps".format(pick, Formatters.steps(hourly.getOrElse(pick) { 0 })),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        BarChart(
-            values = hourly.map { it.toFloat() },
-            xLabels = labels,
-            contentDescription = "Hourly steps chart, ${Formatters.steps(hourly.sum())} steps in total",
-            modifier = Modifier.fillMaxWidth().height(160.dp).padding(top = 12.dp),
-            selectedIndex = pick,
-            onSelect = { selected = it },
-        )
-    }
-}
-
-@Composable
-fun SplitsCard(splits: List<Split>) {
-    SectionCard("Time per km") {
-        if (splits.isEmpty()) {
+    var selected by rememberSaveable { mutableIntStateOf(-1) }
+    val pick = (if (selected >= 0) selected else defaultHour ?: EqualizerMath.peakIndex(hourly) ?: 0).coerceIn(0, hourly.lastIndex)
+    SectionCard(
+        title = "Steps by hour",
+        trailing = {
             Text(
-                "Walk a full kilometer to see your split times.",
-                style = MaterialTheme.typography.bodyMedium,
+                "Scrub",
+                modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 9.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            return@SectionCard
-        }
-        val fastest = splits.filter { it.complete }.minByOrNull { it.durationMillis }
-        val slowestPace = splits.maxOf { it.paceMillisPerKm }.coerceAtLeast(1)
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            splits.forEach { split ->
-                SplitRow(split, isFastest = split == fastest, fraction = split.paceMillisPerKm.toFloat() / slowestPace)
-            }
-        }
-    }
-}
-
-@Composable
-private fun SplitRow(split: Split, isFastest: Boolean, fraction: Float) {
-    val scheme = MaterialTheme.colorScheme
-    val label = if (split.complete) "Km ${split.index}" else "${Formatters.kilometers(split.distanceMeters)} km"
-    val time = Formatters.clock(split.durationMillis)
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(label, Modifier.width(76.dp), style = MaterialTheme.typography.labelLarge)
-        Box(
-            Modifier.weight(1f).height(28.dp).clip(RoundedCornerShape(14.dp)).background(scheme.surfaceContainerHighest)
-        ) {
-            Box(
-                Modifier.fillMaxWidth(fraction.coerceIn(0.08f, 1f)).height(28.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (isFastest) scheme.tertiary else scheme.primary)
-            )
-        }
+        },
+    ) {
         Text(
-            time,
-            Modifier.width(64.dp),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = if (isFastest) FontWeight.Bold else FontWeight.Normal,
+            EqualizerMath.callout(pick, hourly.getOrElse(pick) { 0 }),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.primary,
         )
+        HourlyEqualizer(hourly, pick, onSelect = { selected = it }, modifier = Modifier.fillMaxWidth())
+        HourAxisLabels()
     }
 }
 
 @Composable
-fun SectionCard(title: String, content: @Composable () -> Unit) {
+fun SectionCard(
+    title: String,
+    subtitle: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     Surface(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.card,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    if (subtitle != null) {
+                        Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                trailing?.invoke()
+            }
             content()
         }
     }

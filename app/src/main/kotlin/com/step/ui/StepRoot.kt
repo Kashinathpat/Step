@@ -145,7 +145,7 @@ private fun TodayRoute(
     padding: PaddingValues,
 ) {
     val viewModel = viewModel<TodayViewModel>(factory = viewModelFactory {
-        initializer { TodayViewModel(container.steps, container.profiles) }
+        initializer { TodayViewModel(container.steps, container.profiles, container.strideCalibration) }
     })
     val state by viewModel.state.collectAsStateWithLifecycle()
     val now by produceMinuteClock()

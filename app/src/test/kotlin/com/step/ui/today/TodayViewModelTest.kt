@@ -5,12 +5,14 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.data.StepDatabase
 import com.step.data.StepRepository
+import com.step.data.WalkRepository
 import com.step.data.inMemoryDb
 import com.step.data.tempProfileRepository
 import com.step.domain.CounterReading
 import com.step.domain.DeltaResult
 import com.step.domain.MinuteAllocation
 import com.step.domain.Profile
+import com.step.walk.StrideCalibrationUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.cancelAndJoin
@@ -51,7 +53,7 @@ class TodayViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
         steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles, { zone }, { noon })
-        viewModel = TodayViewModel(steps, profiles)
+        viewModel = TodayViewModel(steps, profiles, StrideCalibrationUpdater(WalkRepository(db.walkDao()), profiles))
     }
 
     @After

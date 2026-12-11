@@ -197,7 +197,7 @@ class DayDetailContentTest {
         }
         rule.onNodeWithText("8,321 steps").assertIsDisplayed()
         rule.onNodeWithContentDescription("Distance 6.00 km").assertIsDisplayed()
-        rule.onNodeWithText("09:00 - 700 steps").assertIsDisplayed()
+        rule.onNodeWithText("09:00 \u00B7 700 steps").assertIsDisplayed()
         rule.onNodeWithText("Km 1").assertIsDisplayed()
         rule.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, backs)
