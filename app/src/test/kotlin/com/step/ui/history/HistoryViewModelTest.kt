@@ -61,7 +61,7 @@ class HistoryViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        steps = StepRepository(db.stepDao(), db.healthDao(), profiles, { zone }, { now })
+        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles, { zone }, { now })
         viewModel = HistoryViewModel(steps, profiles, DayOfWeek.MONDAY)
     }
 

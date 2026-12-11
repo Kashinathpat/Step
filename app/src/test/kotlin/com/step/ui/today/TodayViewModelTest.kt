@@ -48,7 +48,7 @@ class TodayViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        steps = StepRepository(db.stepDao(), db.healthDao(), profiles, { zone }, { noon })
+        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles, { zone }, { noon })
         viewModel = TodayViewModel(steps, profiles)
     }
 

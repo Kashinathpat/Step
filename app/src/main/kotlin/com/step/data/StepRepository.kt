@@ -22,6 +22,7 @@ import java.time.ZoneId
 class StepRepository(
     private val dao: StepDao,
     private val health: HealthDao,
+    private val miui: MiuiDao,
     private val profiles: ProfileRepository,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val nowMillis: () -> Long = System::currentTimeMillis,
@@ -59,8 +60,8 @@ class StepRepository(
         val z = zone()
         val from = startMillis(day, z)
         val to = startMillis(day.plusDays(1), z)
-        return combine(dao.observeMinutes(from, to), health.observeHours(from, to)) { minutes, hc ->
-            HistoryMerger.hourlySteps(minutes.map { it.toSample() }, hc.associate { it.hourStart to it.steps }, z)
+        return combine(dao.observeMinutes(from, to), health.observeHours(from, to), miui.observeHours(from, to)) { minutes, hc, xiaomi ->
+            HistoryMerger.hourlySteps(minutes.map { it.toSample() }, external(hc, xiaomi), z)
         }
     }
 
@@ -73,14 +74,15 @@ class StepRepository(
             dao.observeMinutes(fromMillis, toMillis),
             dao.observeOffsets(from.toEpochDay(), to.toEpochDay()),
             health.observeHours(fromMillis, toMillis),
-        ) { profile, minutes, offsets, hcHours ->
+            miui.observeHours(fromMillis, toMillis),
+        ) { profile, minutes, offsets, hcHours, miuiHours ->
             val ownByDay = minutes.groupBy { dayOf(it.minuteStart, z) }
-            val hcByDay = hcHours.groupBy { dayOf(it.hourStart, z) }
+            val externalByDay = external(hcHours, miuiHours).entries.groupBy({ dayOf(it.key, z) }, { it.key to it.value })
             val offsetByDay = offsets.associate { it.epochDay to it.steps }
             generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.map { date ->
                 val merged = HistoryMerger.merge(
                     own = ownByDay[date].orEmpty().map { it.toSample() },
-                    hc = hcByDay[date].orEmpty().associate { it.hourStart to it.steps },
+                    hc = externalByDay[date].orEmpty().toMap(),
                     offsetSteps = offsetByDay[date.toEpochDay()] ?: 0,
                     zone = z,
                 )
@@ -88,6 +90,9 @@ class StepRepository(
             }.toList()
         }
     }
+
+    private fun external(hc: List<HcHourEntity>, xiaomi: List<MiuiHourEntity>): Map<Long, Int> =
+        HistoryMerger.largestPerHour(hc.associate { it.hourStart to it.steps }, xiaomi.associate { it.hourStart to it.steps })
 
     private fun dayOf(millis: Long, zone: ZoneId): LocalDate = Instant.ofEpochMilli(millis).atZone(zone).toLocalDate()
 

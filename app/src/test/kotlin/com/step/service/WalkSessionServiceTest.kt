@@ -12,6 +12,8 @@ import com.step.data.inMemoryDb
 import com.step.data.tempProfileRepository
 import com.step.healthconnect.FakeHealthDataSource
 import com.step.healthconnect.HealthConnectSync
+import com.step.miui.FakeMiuiStepSource
+import com.step.miui.MiuiStepSync
 import com.step.tracking.FakeStepSensorSource
 import com.step.tracking.TrackingController
 import com.step.walk.FakeLocationSource
@@ -50,12 +52,13 @@ class WalkSessionServiceTest {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val profiles = tempProfileRepository(folder.root)
         val sensor = FakeStepSensorSource()
-        val steps = StepRepository(db.stepDao(), db.healthDao(), profiles)
+        val steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles)
         val walks = WalkRepository(db.walkDao())
         recorder = WalkRecorder(FakeLocationSource(), sensor, walks, profiles, scope)
         app.container = AppContainer(
             profiles, steps, sensor, TrackingController(sensor, steps),
             HealthConnectSync(FakeHealthDataSource(), db.healthDao(), profiles), walks, recorder,
+            MiuiStepSync(FakeMiuiStepSource(), db.miuiDao(), profiles),
         )
     }
 

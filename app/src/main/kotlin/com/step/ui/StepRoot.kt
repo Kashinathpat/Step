@@ -40,6 +40,7 @@ import com.step.domain.Profile
 import com.step.healthconnect.AndroidHealthDataSource
 import com.step.healthconnect.HealthConnectViewModel
 import com.step.healthconnect.HealthPermissions
+import com.step.miui.MiuiViewModel
 import com.step.ui.history.DayDetailContent
 import com.step.ui.history.DayDetailViewModel
 import com.step.ui.history.HistoryContent
@@ -247,9 +248,16 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
         initializer { HealthConnectViewModel(container.healthSync, container.profiles) }
     })
     val context = LocalContext.current
+    val miui = viewModel<MiuiViewModel>(factory = viewModelFactory {
+        initializer { MiuiViewModel(container.miuiSync, container.profiles) }
+    })
     val launcher = rememberLauncherForActivityResult(AndroidHealthDataSource.permissionContract()) { health.refresh() }
-    LaunchedEffect(Unit) { health.refresh() }
+    LaunchedEffect(Unit) {
+        health.refresh()
+        miui.refresh()
+    }
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val miuiState by miui.state.collectAsStateWithLifecycle()
     val healthState by health.state.collectAsStateWithLifecycle()
     profile?.let {
         SettingsContent(
@@ -259,6 +267,8 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
             onConnectHealth = { launcher.launch(HealthPermissions.ALL) },
             onSyncHealth = { health.syncNow() },
             onReimportHealth = { health.syncNow(full = true) },
+            miui = miuiState,
+            onReimportMiui = { miui.syncNow(full = true) },
             manufacturer = Build.MANUFACTURER,
             onOpenBackgroundSetting = { BackgroundSettingsLauncher.open(context, it) },
             contentPadding = padding,

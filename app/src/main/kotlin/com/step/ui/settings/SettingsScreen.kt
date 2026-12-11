@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.step.domain.Profile
 import com.step.healthconnect.HealthUiState
+import com.step.miui.MiuiUiState
 import com.step.domain.StrideModel
 import java.time.Instant
 import java.time.ZoneId
@@ -38,6 +39,8 @@ fun SettingsContent(
     onConnectHealth: () -> Unit,
     onSyncHealth: () -> Unit,
     onReimportHealth: () -> Unit,
+    miui: MiuiUiState,
+    onReimportMiui: () -> Unit,
     manufacturer: String,
     onOpenBackgroundSetting: (GuidanceAction) -> Unit,
     contentPadding: PaddingValues,
@@ -50,6 +53,7 @@ fun SettingsContent(
         Text("Settings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
         Card("Profile") { ProfileForm(profile, onChange) }
         Card("Stride") { StrideSection(profile, onChange) }
+        if (miui != MiuiUiState.Hidden) Card("Xiaomi step history") { MiuiSection(miui, onReimportMiui) }
         Card("Health Connect") { HealthSection(health, onConnectHealth, onSyncHealth, onReimportHealth) }
         Card("Keep the live count fresh") { BackgroundSection(manufacturer, onOpenBackgroundSetting) }
     }
@@ -99,6 +103,34 @@ private fun BackgroundSection(manufacturer: String, onOpen: (GuidanceAction) -> 
         Text(step.title, style = MaterialTheme.typography.titleMedium)
         Text(step.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedButton(onClick = { onOpen(step.action) }) { Text(step.button) }
+    }
+}
+
+@Composable
+private fun MiuiSection(state: MiuiUiState, onReimport: () -> Unit) {
+    Text(
+        "Imports the daily steps your phone's own step counter has recorded, including days before Step was installed.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    when (state) {
+        MiuiUiState.Hidden -> Unit
+        MiuiUiState.NeedsPermission -> Text(
+            "Allow physical activity access to import your history.",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        is MiuiUiState.Ready -> {
+            Text(
+                when {
+                    state.syncing -> "Importing..."
+                    state.failed -> "Import failed. Try again."
+                    state.lastSyncMillis != null -> "Last imported " + formatSyncTime(state.lastSyncMillis)
+                    else -> "Ready"
+                },
+                style = MaterialTheme.typography.titleMedium,
+            )
+            OutlinedButton(onClick = onReimport, enabled = !state.syncing) { Text("Re-import all") }
+        }
     }
 }
 

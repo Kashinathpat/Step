@@ -19,11 +19,13 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
+        manifestPlaceholders["appLabel"] = "Step"
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Step Debug"
         }
         release {
             isMinifyEnabled = true

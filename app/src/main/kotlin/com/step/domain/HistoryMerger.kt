@@ -12,6 +12,9 @@ object HistoryMerger {
     fun hourKey(timeMillis: Long, zone: ZoneId): Long =
         Instant.ofEpochMilli(timeMillis).atZone(zone).truncatedTo(ChronoUnit.HOURS).toInstant().toEpochMilli()
 
+    fun largestPerHour(a: Map<Long, Int>, b: Map<Long, Int>): Map<Long, Int> =
+        (a.keys + b.keys).associateWith { maxOf(a[it] ?: 0, b[it] ?: 0) }
+
     fun ownByHour(own: List<MinuteSample>, zone: ZoneId): Map<Long, Int> =
         own.groupingBy { hourKey(it.minuteStart, zone) }.fold(0) { acc, m -> acc + m.steps }
 

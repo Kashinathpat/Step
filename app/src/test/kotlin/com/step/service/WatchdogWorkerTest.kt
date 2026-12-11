@@ -17,6 +17,8 @@ import com.step.data.tempProfileRepository
 import com.step.domain.CounterReading
 import com.step.healthconnect.FakeHealthDataSource
 import com.step.healthconnect.HealthConnectSync
+import com.step.miui.FakeMiuiStepSource
+import com.step.miui.MiuiStepSync
 import com.step.tracking.FakeStepSensorSource
 import com.step.tracking.TrackingController
 import com.step.walk.FakeLocationSource
@@ -53,12 +55,12 @@ class WatchdogWorkerTest {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         db = inMemoryDb(app)
         val profiles = tempProfileRepository(folder.root)
-        steps = StepRepository(db.stepDao(), db.healthDao(), profiles)
+        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles)
         source = FakeStepSensorSource()
         healthSync = HealthConnectSync(health, db.healthDao(), profiles)
         val walks = WalkRepository(db.walkDao())
         val recorder = WalkRecorder(FakeLocationSource(), source, walks, profiles, CoroutineScope(Dispatchers.Default))
-        app.container = AppContainer(profiles, steps, source, TrackingController(source, steps), healthSync, walks, recorder)
+        app.container = AppContainer(profiles, steps, source, TrackingController(source, steps), healthSync, walks, recorder, MiuiStepSync(FakeMiuiStepSource(), db.miuiDao(), profiles))
     }
 
     @After

@@ -47,7 +47,7 @@ class TrackingControllerTest {
     @Before
     fun setUp() {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        steps = StepRepository(db.stepDao(), db.healthDao(), tempProfileRepository(folder.root), { zone }, { noon })
+        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), tempProfileRepository(folder.root), { zone }, { noon })
         source = FakeStepSensorSource()
         controller = TrackingController(source, steps) { zone }
     }

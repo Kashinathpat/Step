@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -42,7 +43,7 @@ class StepRepositoryTest {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
         profiles = tempProfileRepository(folder.root)
         profiles.save(Profile(heightCm = 180f, weightKg = 70f, sex = Sex.MALE))
-        repo = StepRepository(db.stepDao(), db.healthDao(), profiles, zone = { zone })
+        repo = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles, zone = { zone })
     }
 
     @After
@@ -164,5 +165,42 @@ class StepRepositoryTest {
         putHc(day.minusDays(1), 12, 700)
         assertEquals(0, repo.observeDay(day).first().steps)
         assertEquals(700, repo.observeDay(day.minusDays(1)).first().steps)
+    }
+
+    private suspend fun putMiui(date: LocalDate, hour: Int, steps: Int) {
+        db.miuiDao().insertAll(listOf(MiuiHourEntity(at(date, hour), steps)))
+    }
+
+    @Test
+    fun xiaomiHistoryShowsLikeOwnData() = runTest {
+        putMiui(day.minusDays(20), 8, 1200)
+        putMiui(day.minusDays(20), 17, 3000)
+        val stats = repo.observeDay(day.minusDays(20)).first()
+        assertEquals(4200, stats.steps)
+        assertTrue(stats.distanceMeters > 3000.0)
+    }
+
+    @Test
+    fun largerOfHealthConnectAndXiaomiWinsPerHour() = runTest {
+        putHc(day, 9, 300)
+        putMiui(day, 9, 450)
+        putHc(day, 10, 800)
+        putMiui(day, 10, 700)
+        assertEquals(1250, repo.observeDay(day).first().steps)
+        assertEquals(450, repo.observeHourly(day).first()[9])
+    }
+
+    @Test
+    fun xiaomiAndOwnCountsAreNotDoubleCounted() = runTest {
+        repo.record(result(MinuteAllocation(at(day, 9, 5), 300, 120_000)))
+        putMiui(day, 9, 320)
+        assertEquals(320, repo.observeDay(day).first().steps)
+    }
+
+    @Test
+    fun xiaomiHistoryReducesInstallOffset() = runTest {
+        repo.addOffset(day, 1500)
+        putMiui(day, 7, 1000)
+        assertEquals(1500, repo.observeDay(day).first().steps)
     }
 }

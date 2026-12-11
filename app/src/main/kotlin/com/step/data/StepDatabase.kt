@@ -29,20 +29,27 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `miui_hour` (`hourStart` INTEGER NOT NULL, `steps` INTEGER NOT NULL, PRIMARY KEY(`hourStart`))")
+    }
+}
+
 @Database(
-    entities = [MinuteBucketEntity::class, DailyOffsetEntity::class, CounterStateEntity::class, HcHourEntity::class, WalkSessionEntity::class, WalkPointEntity::class],
-    version = 3,
+    entities = [MinuteBucketEntity::class, DailyOffsetEntity::class, CounterStateEntity::class, HcHourEntity::class, WalkSessionEntity::class, WalkPointEntity::class, MiuiHourEntity::class],
+    version = 4,
     exportSchema = true,
 )
 abstract class StepDatabase : RoomDatabase() {
     abstract fun stepDao(): StepDao
     abstract fun healthDao(): HealthDao
     abstract fun walkDao(): WalkDao
+    abstract fun miuiDao(): MiuiDao
 
     companion object {
         fun create(context: Context): StepDatabase =
             Room.databaseBuilder(context, StepDatabase::class.java, "step.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
     }
 }

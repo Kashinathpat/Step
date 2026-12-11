@@ -35,7 +35,7 @@ class ObserveTodayTest {
     @Before
     fun setUp() {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        steps = StepRepository(db.stepDao(), db.healthDao(), tempProfileRepository(folder.root), { zone }, { now })
+        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), tempProfileRepository(folder.root), { zone }, { now })
     }
 
     @After

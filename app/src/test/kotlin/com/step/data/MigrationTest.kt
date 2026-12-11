@@ -41,7 +41,7 @@ class MigrationTest {
     fun migrationFromOneToTwoKeepsDataAndAddsHealthTable() = runTest {
         createDatabase("migration.db", 1)
         val db = Room.databaseBuilder(context, StepDatabase::class.java, "migration.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         assertEquals(42, db.stepDao().observeMinutes(0, 120_000).first().single().steps)
@@ -49,6 +49,7 @@ class MigrationTest {
         assertEquals(7, db.healthDao().observeHours(0, Long.MAX_VALUE).first().single().steps)
         val id = db.walkDao().save(WalkSessionEntity(startMillis = 1, endMillis = 2, distanceMeters = 3.0, steps = 4, movingMillis = 5, calibratedTo = null), emptyList())
         assertEquals(3.0, db.walkDao().session(id)!!.distanceMeters, 0.0)
+        db.miuiDao().insertAll(listOf(MiuiHourEntity(1, 2)))
         db.close()
     }
 
@@ -56,7 +57,7 @@ class MigrationTest {
     fun migrationFromTwoToThreeAddsWalkTables() = runTest {
         createDatabase("migration23.db", 2)
         val db = Room.databaseBuilder(context, StepDatabase::class.java, "migration23.db")
-            .addMigrations(MIGRATION_2_3)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         assertEquals(42, db.stepDao().observeMinutes(0, 120_000).first().single().steps)
@@ -66,6 +67,19 @@ class MigrationTest {
         )
         assertEquals(1, db.walkDao().points(id).size)
         assertEquals(1.05f, db.walkDao().session(id)!!.calibratedTo!!, 0.0001f)
+        db.close()
+    }
+
+    @Test
+    fun migrationFromThreeToFourAddsXiaomiTable() = runTest {
+        createDatabase("migration34.db", 3)
+        val db = Room.databaseBuilder(context, StepDatabase::class.java, "migration34.db")
+            .addMigrations(MIGRATION_3_4)
+            .allowMainThreadQueries()
+            .build()
+        assertEquals(42, db.stepDao().observeMinutes(0, 120_000).first().single().steps)
+        db.miuiDao().insertAll(listOf(MiuiHourEntity(3_600_000, 99)))
+        assertEquals(99, db.miuiDao().observeHours(0, Long.MAX_VALUE).first().single().steps)
         db.close()
     }
 }

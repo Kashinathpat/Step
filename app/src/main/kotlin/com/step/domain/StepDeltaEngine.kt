@@ -74,7 +74,7 @@ object StepDeltaEngine {
     fun floorMinute(timeMillis: Long): Long = Math.floorDiv(timeMillis, MINUTE) * MINUTE
 
     // Largest remainder method so shares always sum to total.
-    private fun distribute(total: Long, weights: List<Double>): List<Long> {
+    fun distribute(total: Long, weights: List<Double>): List<Long> {
         val exact = weights.map { it * total }
         val shares = exact.map { it.toLong() }.toMutableList()
         var remainder = total - shares.sum()

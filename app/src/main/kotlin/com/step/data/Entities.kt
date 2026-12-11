@@ -52,3 +52,9 @@ data class WalkPointEntity(
     val latitude: Double,
     val longitude: Double,
 )
+
+@Entity(tableName = "miui_hour")
+data class MiuiHourEntity(
+    @PrimaryKey val hourStart: Long,
+    val steps: Int,
+)

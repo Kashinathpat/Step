@@ -42,7 +42,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshPermission()
-        lifecycleScope.launch { runCatching { (application as StepApp).container.healthSync.sync() } }
+        val container = (application as StepApp).container
+        lifecycleScope.launch {
+            runCatching { container.miuiSync.sync() }
+            runCatching { container.healthSync.sync() }
+        }
     }
 
     private fun refreshPermission() {

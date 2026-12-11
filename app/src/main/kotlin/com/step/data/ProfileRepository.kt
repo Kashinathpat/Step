@@ -34,6 +34,8 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
 
     val lastHealthSync: Flow<Long?> = store.data.map { it[LAST_HEALTH_SYNC] }
 
+    val lastMiuiSync: Flow<Long?> = store.data.map { it[LAST_MIUI_SYNC] }
+
     val onboarded: Flow<Boolean> = store.data.map { it[ONBOARDED] == 1 }
 
     suspend fun current(): Profile = profile.first()
@@ -58,6 +60,10 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         store.edit { it[LAST_HEALTH_SYNC] = millis }
     }
 
+    suspend fun setLastMiuiSync(millis: Long) {
+        store.edit { it[LAST_MIUI_SYNC] = millis }
+    }
+
     suspend fun markOnboarded() {
         store.edit { it[ONBOARDED] = 1 }
     }
@@ -71,5 +77,6 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val MANUAL_STRIDE = floatPreferencesKey("manual_stride_cm")
         val ONBOARDED = intPreferencesKey("onboarded")
         val LAST_HEALTH_SYNC = longPreferencesKey("last_health_sync")
+        val LAST_MIUI_SYNC = longPreferencesKey("last_miui_sync")
     }
 }

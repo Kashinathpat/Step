@@ -12,6 +12,7 @@ class WatchdogWorker(context: Context, params: WorkerParameters) : CoroutineWork
         if (!TrackingStarter.hasPermission(applicationContext)) return Result.success()
         val container = (applicationContext as StepApp).container
         container.tracking.sync()
+        runCatching { container.miuiSync.sync() }
         runCatching { container.healthSync.sync() }
         runCatching { WidgetUpdater.forceUpdate(applicationContext) }
         TrackingStarter.start(applicationContext)

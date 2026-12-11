@@ -7,6 +7,8 @@ import com.step.data.StepRepository
 import com.step.data.WalkRepository
 import com.step.healthconnect.AndroidHealthDataSource
 import com.step.healthconnect.HealthConnectSync
+import com.step.miui.AndroidMiuiStepSource
+import com.step.miui.MiuiStepSync
 import com.step.sensor.AndroidStepSensorSource
 import com.step.sensor.StepSensorSource
 import com.step.tracking.TrackingController
@@ -24,19 +26,20 @@ class AppContainer(
     val healthSync: HealthConnectSync,
     val walks: WalkRepository,
     val walkRecorder: WalkRecorder,
+    val miuiSync: MiuiStepSync,
 ) {
     companion object {
         fun create(context: Context): AppContainer {
             val db = StepDatabase.create(context)
             val profiles = ProfileRepository(context)
-            val steps = StepRepository(db.stepDao(), db.healthDao(), profiles)
+            val steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles)
             val sensor = AndroidStepSensorSource(context)
             val healthSync = HealthConnectSync(AndroidHealthDataSource(context), db.healthDao(), profiles)
             val walks = WalkRepository(db.walkDao())
             val recorder = WalkRecorder(
                 AndroidLocationSource(context), sensor, walks, profiles, CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )
-            return AppContainer(profiles, steps, sensor, TrackingController(sensor, steps), healthSync, walks, recorder)
+            return AppContainer(profiles, steps, sensor, TrackingController(sensor, steps), healthSync, walks, recorder, MiuiStepSync(AndroidMiuiStepSource(context), db.miuiDao(), profiles))
         }
     }
 }
