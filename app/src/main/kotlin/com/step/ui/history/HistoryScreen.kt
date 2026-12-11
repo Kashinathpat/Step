@@ -37,7 +37,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import com.step.domain.DayTotal
 import com.step.domain.Formatters
 import com.step.domain.Period
 import com.step.ui.components.SectionCard
@@ -76,11 +75,10 @@ fun HistoryContent(
                 )
             }
             .verticalScroll(rememberScrollState())
-            .padding(contentPadding)
-            .padding(horizontal = 16.dp),
+            .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("History", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
+        Text("History", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         PeriodSelector(state.period, onPeriodChange)
         RangeHeader(state, onPrevious, onNext)
         SummaryGrid(state)
@@ -90,7 +88,7 @@ fun HistoryContent(
 
 @Composable
 private fun PeriodSelector(period: Period, onChange: (Period) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Period.entries.forEachIndexed { index, p ->
             SegmentedButton(
                 selected = p == period,
@@ -103,7 +101,7 @@ private fun PeriodSelector(period: Period, onChange: (Period) -> Unit) {
 
 @Composable
 private fun RangeHeader(state: HistoryState, onPrevious: () -> Unit, onNext: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
         IconButton(onClick = onPrevious) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous") }
         Text(rangeLabel(state), style = MaterialTheme.typography.titleLarge)
         IconButton(onClick = onNext, enabled = state.canGoNext) {
@@ -129,7 +127,7 @@ private fun SummaryGrid(state: HistoryState) {
     val summary = state.summary ?: return
     val scheme = MaterialTheme.colorScheme
     val best = summary.bestDay
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatTile(
                 Icons.Filled.DirectionsWalk, "Total steps", Formatters.steps(summary.totalSteps), "",
@@ -169,7 +167,17 @@ private fun ChartCard(state: HistoryState, onOpenDay: (LocalDate) -> Unit) {
             Text("No data for this period.", style = MaterialTheme.typography.titleMedium)
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(dayReadout(day), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        day.date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "${Formatters.steps(day.stats.steps)} steps - ${Formatters.kilometers(day.stats.distanceMeters)} km",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
                 TextButton(onClick = { onOpenDay(day.date) }) { Text("Details") }
             }
         }
@@ -183,11 +191,6 @@ private fun ChartCard(state: HistoryState, onOpenDay: (LocalDate) -> Unit) {
             goalLine = state.goal.toFloat(),
         )
     }
-}
-
-fun dayReadout(day: DayTotal, locale: Locale = Locale.getDefault()): String {
-    val date = day.date.format(DateTimeFormatter.ofPattern("EEE, d MMM", locale))
-    return "$date - ${Formatters.steps(day.stats.steps)} steps - ${Formatters.kilometers(day.stats.distanceMeters, locale)} km"
 }
 
 fun chartLabels(state: HistoryState, locale: Locale = Locale.getDefault()): List<String> =

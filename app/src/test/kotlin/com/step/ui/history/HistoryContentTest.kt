@@ -86,7 +86,8 @@ class HistoryContentTest {
     @Test
     fun readoutDefaultsToToday() {
         show(state())
-        rule.onNodeWithText("Wed, 11 Mar - 4,000 steps - 3.00 km").assertIsDisplayed()
+        rule.onNodeWithText("Wed, 11 Mar").assertIsDisplayed()
+        rule.onNodeWithText("4,000 steps - 3.00 km").assertIsDisplayed()
     }
 
     @Test
