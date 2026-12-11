@@ -1,0 +1,39 @@
+package com.step.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.util.Locale
+
+class FormattersTest {
+    @Test
+    fun stepsUseGrouping() {
+        assertEquals("12,345", Formatters.steps(12345, Locale.US))
+    }
+
+    @Test
+    fun distanceSwitchesUnits() {
+        assertEquals("850 m", Formatters.distance(850.4, Locale.US))
+        assertEquals("1.23 km", Formatters.distance(1234.0, Locale.US))
+        assertEquals("1.23", Formatters.kilometers(1234.0, Locale.US))
+    }
+
+    @Test
+    fun durationFormats() {
+        assertEquals("0m", Formatters.duration(59_000))
+        assertEquals("42m", Formatters.duration(42 * 60_000L))
+        assertEquals("1h 05m", Formatters.duration(65 * 60_000L))
+    }
+
+    @Test
+    fun clockFormats() {
+        assertEquals("05:07", Formatters.clock(307_000))
+        assertEquals("1:00:05", Formatters.clock(3_605_000))
+    }
+
+    @Test
+    fun paceRoundsToSecond() {
+        assertEquals("9:45", Formatters.pace(585_000))
+        assertEquals("10:00", Formatters.pace(599_600))
+        assertEquals("--:--", Formatters.pace(0))
+    }
+}
