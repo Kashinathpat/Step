@@ -11,9 +11,8 @@ class FormattersTest {
     }
 
     @Test
-    fun distanceSwitchesUnits() {
-        assertEquals("850 m", Formatters.distance(850.4, Locale.US))
-        assertEquals("1.23 km", Formatters.distance(1234.0, Locale.US))
+    fun kilometersHaveTwoDecimals() {
+        assertEquals("0.85", Formatters.kilometers(850.4, Locale.US))
         assertEquals("1.23", Formatters.kilometers(1234.0, Locale.US))
     }
 

@@ -7,9 +7,6 @@ object Formatters {
     fun steps(value: Int, locale: Locale = Locale.getDefault()): String =
         NumberFormat.getIntegerInstance(locale).format(value)
 
-    fun distance(meters: Double, locale: Locale = Locale.getDefault()): String =
-        if (meters < 1000) "${meters.toInt()} m" else String.format(locale, "%.2f km", meters / 1000)
-
     fun kilometers(meters: Double, locale: Locale = Locale.getDefault()): String =
         String.format(locale, "%.2f", meters / 1000)
 

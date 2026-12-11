@@ -90,7 +90,6 @@ class WalkMathTest {
         val snap = WalkTracker(1_000).snapshot(6_000)
         assertEquals(0.0, snap.distanceMeters, 0.0)
         assertEquals(5_000, snap.elapsedMillis)
-        assertEquals(0, snap.pointCount)
         assertNull(snap.currentPaceMillisPerKm)
     }
 

@@ -27,6 +27,8 @@ class HealthCardTest {
     private var connect = 0
     private var sync = 0
     private var reimport = 0
+    private var manufacturer = "samsung"
+    private val opened = mutableListOf<GuidanceAction>()
 
     private fun show(state: HealthUiState) = rule.setContent {
         StepTheme(dynamicColor = false) {
@@ -37,6 +39,8 @@ class HealthCardTest {
                 onConnectHealth = { connect++ },
                 onSyncHealth = { sync++ },
                 onReimportHealth = { reimport++ },
+                manufacturer = manufacturer,
+                onOpenBackgroundSetting = { opened += it },
                 contentPadding = PaddingValues(),
             )
         }
@@ -88,6 +92,25 @@ class HealthCardTest {
     fun connectedStatesItIsReadOnly() {
         show(HealthUiState.Connected(lastSyncMillis = null, syncing = false, failed = false))
         rule.onNodeWithText("Step only reads your Health Connect data. It never changes or adds anything there.").assertIsDisplayed()
+    }
+
+    @Test
+    fun otherPhonesGetOnlyTheBatteryStep() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Allow unrestricted battery use").assertIsDisplayed()
+        rule.onNodeWithText("Open battery settings").performClick()
+        assertEquals(listOf(GuidanceAction.BATTERY), opened)
+        rule.onNodeWithText("Turn on autostart").assertDoesNotExist()
+    }
+
+    @Test
+    fun xiaomiPhonesGetAutostartSteps() {
+        manufacturer = "Xiaomi"
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Turn on autostart").assertIsDisplayed()
+        rule.onNodeWithText("Open autostart").performClick()
+        rule.onNodeWithText("Open app info").performClick()
+        assertEquals(listOf(GuidanceAction.AUTOSTART, GuidanceAction.APP_DETAILS), opened)
     }
 
     @Test

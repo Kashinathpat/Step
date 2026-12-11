@@ -5,9 +5,12 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 class HistoryPeriodsTest {
     private val wednesday = LocalDate.of(2026, 3, 11)
+
+    private fun daysIn(range: DateRange) = ChronoUnit.DAYS.between(range.start, range.end).toInt() + 1
 
     private fun total(date: LocalDate, steps: Int, distance: Double = steps * 0.75) =
         DayTotal(date, DayStats(steps, distance, 0.0, 0, emptyList()))
@@ -26,7 +29,7 @@ class HistoryPeriodsTest {
     fun weekOnFirstDayStartsToday() {
         val range = HistoryPeriods.range(Period.WEEK, 0, LocalDate.of(2026, 3, 9), DayOfWeek.MONDAY)
         assertEquals(LocalDate.of(2026, 3, 9), range.start)
-        assertEquals(7, range.dayCount)
+        assertEquals(7, daysIn(range))
     }
 
     @Test
@@ -41,7 +44,7 @@ class HistoryPeriodsTest {
         val range = HistoryPeriods.range(Period.MONTH, 0, wednesday, DayOfWeek.MONDAY)
         assertEquals(LocalDate.of(2026, 3, 1), range.start)
         assertEquals(LocalDate.of(2026, 3, 31), range.end)
-        assertEquals(31, range.dayCount)
+        assertEquals(31, daysIn(range))
     }
 
     @Test
@@ -52,7 +55,7 @@ class HistoryPeriodsTest {
         assertEquals(LocalDate.of(2025, 12, 1), december.start)
         assertEquals(LocalDate.of(2025, 12, 31), december.end)
         val leap = HistoryPeriods.range(Period.MONTH, 0, LocalDate.of(2028, 2, 10), DayOfWeek.MONDAY)
-        assertEquals(29, leap.dayCount)
+        assertEquals(29, daysIn(leap))
     }
 
     @Test

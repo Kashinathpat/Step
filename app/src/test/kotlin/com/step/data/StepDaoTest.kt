@@ -33,7 +33,7 @@ class StepDaoTest {
         dao.addToMinute(60_000, 10, 5_000)
         dao.addToMinute(60_000, 5, 2_000)
         dao.addToMinute(120_000, 7, 1_000)
-        val rows = dao.minutes(0, 1_000_000)
+        val rows = dao.observeMinutes(0, 1_000_000).first()
         assertEquals(listOf(MinuteBucketEntity(60_000, 15, 7_000), MinuteBucketEntity(120_000, 7, 1_000)), rows)
     }
 
@@ -48,7 +48,7 @@ class StepDaoTest {
     fun applyWritesBucketsAndBaselineTogether() = runTest {
         val baseline = CounterReading(500, 3, 1_000, 99)
         dao.apply(DeltaResult(baseline, listOf(MinuteAllocation(0, 4, 3_000), MinuteAllocation(60_000, 6, 5_000))))
-        assertEquals(2, dao.minutes(0, 120_001).size)
+        assertEquals(2, dao.observeMinutes(0, 120_001).first().size)
         assertEquals(CounterStateEntity(0, 500, 3, 1_000, 99), dao.counterState())
     }
 

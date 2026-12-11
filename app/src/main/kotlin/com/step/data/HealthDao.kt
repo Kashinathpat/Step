@@ -12,9 +12,6 @@ abstract class HealthDao {
     @Query("SELECT * FROM hc_hour WHERE hourStart >= :from AND hourStart < :to ORDER BY hourStart")
     abstract fun observeHours(from: Long, to: Long): Flow<List<HcHourEntity>>
 
-    @Query("SELECT * FROM hc_hour WHERE hourStart >= :from AND hourStart < :to ORDER BY hourStart")
-    abstract suspend fun hours(from: Long, to: Long): List<HcHourEntity>
-
     @Query("SELECT MAX(hourStart) FROM hc_hour")
     abstract suspend fun latestHour(): Long?
 

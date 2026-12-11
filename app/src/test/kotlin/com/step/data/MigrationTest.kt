@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -43,9 +44,9 @@ class MigrationTest {
             .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
-        assertEquals(42, db.stepDao().minutes(0, 120_000).single().steps)
+        assertEquals(42, db.stepDao().observeMinutes(0, 120_000).first().single().steps)
         db.healthDao().insertAll(listOf(HcHourEntity(3_600_000, 7)))
-        assertEquals(7, db.healthDao().hours(0, Long.MAX_VALUE).single().steps)
+        assertEquals(7, db.healthDao().observeHours(0, Long.MAX_VALUE).first().single().steps)
         val id = db.walkDao().save(WalkSessionEntity(startMillis = 1, endMillis = 2, distanceMeters = 3.0, steps = 4, movingMillis = 5, calibratedTo = null), emptyList())
         assertEquals(3.0, db.walkDao().session(id)!!.distanceMeters, 0.0)
         db.close()
@@ -58,7 +59,7 @@ class MigrationTest {
             .addMigrations(MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
-        assertEquals(42, db.stepDao().minutes(0, 120_000).single().steps)
+        assertEquals(42, db.stepDao().observeMinutes(0, 120_000).first().single().steps)
         val id = db.walkDao().save(
             WalkSessionEntity(startMillis = 1, endMillis = 2, distanceMeters = 1500.0, steps = 2000, movingMillis = 900_000, calibratedTo = 1.05f),
             listOf(WalkPointEntity(sessionId = 0, timeMillis = 1, distanceMeters = 0.0, latitude = 1.0, longitude = 2.0)),

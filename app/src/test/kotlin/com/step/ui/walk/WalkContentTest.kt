@@ -39,7 +39,6 @@ class WalkContentTest {
         averagePaceMillisPerKm = 480_000,
         splits = listOf(Split(1, 1000.0, 470_000, true), Split(2, 250.0, 135_000, false)),
         speedProfile = listOf(SpeedPoint(100.0, 7.0), SpeedPoint(200.0, 7.4), SpeedPoint(300.0, 7.2)),
-        pointCount = 120,
     )
 
     private fun show(state: WalkUiState, granted: Boolean = true) = rule.setContent {

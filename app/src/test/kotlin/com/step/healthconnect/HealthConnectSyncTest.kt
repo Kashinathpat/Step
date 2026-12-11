@@ -47,7 +47,7 @@ class HealthConnectSyncTest {
     @After
     fun tearDown() = db.close()
 
-    private suspend fun storedHours() = db.healthDao().hours(0, Long.MAX_VALUE).associate { it.hourStart to it.steps }
+    private suspend fun storedHours() = db.healthDao().observeHours(0, Long.MAX_VALUE).first().associate { it.hourStart to it.steps }
 
     @Test
     fun statusReflectsAvailabilityAndPermissions() = runTest {

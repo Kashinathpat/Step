@@ -38,6 +38,8 @@ fun SettingsContent(
     onConnectHealth: () -> Unit,
     onSyncHealth: () -> Unit,
     onReimportHealth: () -> Unit,
+    manufacturer: String,
+    onOpenBackgroundSetting: (GuidanceAction) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -49,6 +51,7 @@ fun SettingsContent(
         Card("Profile") { ProfileForm(profile, onChange) }
         Card("Stride") { StrideSection(profile, onChange) }
         Card("Health Connect") { HealthSection(health, onConnectHealth, onSyncHealth, onReimportHealth) }
+        Card("Keep the live count fresh") { BackgroundSection(manufacturer, onOpenBackgroundSetting) }
     }
 }
 
@@ -81,6 +84,21 @@ private fun StrideSection(profile: Profile, onChange: (Profile) -> Unit) {
             onClick = { onChange(profile.copy(strideCalibration = 1f)) },
             enabled = profile.strideCalibration != 1f,
         ) { Text("Reset calibration") }
+    }
+}
+
+@Composable
+private fun BackgroundSection(manufacturer: String, onOpen: (GuidanceAction) -> Unit) {
+    Text(
+        "Your phone's step sensor always counts, even if Step is closed. " +
+            "These settings keep the notification and widget updating.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    BackgroundGuidance.steps(manufacturer).forEach { step ->
+        Text(step.title, style = MaterialTheme.typography.titleMedium)
+        Text(step.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(onClick = { onOpen(step.action) }) { Text(step.button) }
     }
 }
 

@@ -6,9 +6,7 @@ import java.time.temporal.TemporalAdjusters
 
 enum class Period { WEEK, MONTH }
 
-data class DateRange(val start: LocalDate, val end: LocalDate) {
-    val dayCount: Int get() = (end.toEpochDay() - start.toEpochDay()).toInt() + 1
-}
+data class DateRange(val start: LocalDate, val end: LocalDate)
 
 data class HistorySummary(
     val totalSteps: Int,

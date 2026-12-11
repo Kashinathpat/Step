@@ -1,6 +1,7 @@
 package com.step.ui
 
 import android.Manifest
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -44,6 +45,7 @@ import com.step.ui.history.DayDetailViewModel
 import com.step.ui.history.HistoryContent
 import com.step.ui.history.HistoryViewModel
 import com.step.ui.onboarding.OnboardingContent
+import com.step.ui.settings.BackgroundSettingsLauncher
 import com.step.ui.settings.SettingsContent
 import com.step.ui.settings.SettingsViewModel
 import com.step.tracking.TrackingStarter
@@ -236,6 +238,7 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
     val health = viewModel<HealthConnectViewModel>(factory = viewModelFactory {
         initializer { HealthConnectViewModel(container.healthSync, container.profiles) }
     })
+    val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(AndroidHealthDataSource.permissionContract()) { health.refresh() }
     LaunchedEffect(Unit) { health.refresh() }
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -248,6 +251,8 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
             onConnectHealth = { launcher.launch(HealthPermissions.ALL) },
             onSyncHealth = { health.syncNow() },
             onReimportHealth = { health.syncNow(full = true) },
+            manufacturer = Build.MANUFACTURER,
+            onOpenBackgroundSetting = { BackgroundSettingsLauncher.open(context, it) },
             contentPadding = padding,
             modifier = Modifier.fillMaxSize(),
         )

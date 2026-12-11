@@ -55,7 +55,6 @@ data class WalkSnapshot(
     val averagePaceMillisPerKm: Long,
     val splits: List<Split>,
     val speedProfile: List<SpeedPoint>,
-    val pointCount: Int,
 )
 
 class WalkTracker(
@@ -79,7 +78,6 @@ class WalkTracker(
         averagePaceMillisPerKm = WalkMath.averagePaceMillisPerKm(points),
         splits = WalkMath.splits(points),
         speedProfile = WalkMath.speedProfile(points),
-        pointCount = points.size,
     )
 }
 
