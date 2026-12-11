@@ -1,11 +1,19 @@
 package com.step.domain
 
-// ACSM metabolic equations, net of resting VO2; time cancels so net kcal depends on distance only.
+import kotlin.math.max
+
+// Walking uses the Moore et al. 2021 cadence equation, fitted on treadmill walking up to about 120 steps/min.
 object CalorieModel {
     private const val KCAL_PER_LITER_O2 = 5.0
+    private const val RESTING_VO2 = 3.5
+    private const val RUNNING_COST = 0.2
 
-    fun netKcal(distanceMeters: Double, weightKg: Float, running: Boolean): Double {
-        val horizontalCost = if (running) 0.2 else 0.1
-        return horizontalCost * distanceMeters * weightKg / 1000.0 * KCAL_PER_LITER_O2
+    fun walkingNetKcal(cadence: Double, activeMillis: Long, weightKg: Float): Double {
+        val vo2 = 1.811 + 0.02014 * cadence + 7.427e-4 * cadence * cadence
+        val netVo2 = max(0.0, vo2 - RESTING_VO2)
+        return netVo2 * weightKg * (activeMillis / 60_000.0) / 1000.0 * KCAL_PER_LITER_O2
     }
+
+    fun runningNetKcal(distanceMeters: Double, weightKg: Float): Double =
+        RUNNING_COST * distanceMeters * weightKg / 1000.0 * KCAL_PER_LITER_O2
 }

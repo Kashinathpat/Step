@@ -22,6 +22,15 @@ data class DayStats(
 }
 
 object DayStatsCalculator {
+    private const val MIN_RELIABLE_ACTIVE_MILLIS = 10_000L
+
+    private fun effectiveActiveMillis(sample: MinuteSample): Long =
+        if (sample.activeMillis >= MIN_RELIABLE_ACTIVE_MILLIS) {
+            sample.activeMillis
+        } else {
+            (sample.steps * 60_000.0 / StrideModel.DEFAULT_CADENCE).toLong()
+        }
+
     fun calculate(minutes: List<MinuteSample>, profile: Profile, extraSteps: Int = 0): DayStats {
         var distance = 0.0
         var kcal = 0.0
@@ -31,14 +40,18 @@ object DayStatsCalculator {
             val d = StrideModel.distanceMeters(profile, extraSteps, StrideModel.DEFAULT_CADENCE)
             extraMillis = (extraSteps * 60_000.0 / StrideModel.DEFAULT_CADENCE).toLong()
             distance += d
-            kcal += CalorieModel.netKcal(d, profile.weightKg, running = false)
+            kcal += CalorieModel.walkingNetKcal(StrideModel.DEFAULT_CADENCE, extraMillis, profile.weightKg)
             segments += Segment(d, extraMillis)
         }
         for (m in minutes.sortedBy { it.minuteStart }) {
             val cadence = StrideModel.cadence(m.steps, m.activeMillis)
             val d = StrideModel.distanceMeters(profile, m.steps, cadence)
             distance += d
-            kcal += CalorieModel.netKcal(d, profile.weightKg, cadence >= StrideModel.RUNNING_CADENCE)
+            kcal += if (cadence >= StrideModel.RUNNING_CADENCE) {
+                CalorieModel.runningNetKcal(d, profile.weightKg)
+            } else {
+                CalorieModel.walkingNetKcal(cadence, effectiveActiveMillis(m), profile.weightKg)
+            }
             segments += Segment(d, m.activeMillis)
         }
         return DayStats(
