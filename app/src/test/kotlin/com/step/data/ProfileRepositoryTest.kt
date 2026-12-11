@@ -1,6 +1,7 @@
 package com.step.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.step.domain.Calibration
 import com.step.domain.Profile
 import com.step.domain.Sex
 import kotlinx.coroutines.flow.first
@@ -29,7 +30,7 @@ class ProfileRepositoryTest {
     @Test
     fun saveRoundTrips() = runTest {
         val repo = tempProfileRepository(folder.root)
-        val profile = Profile(182.5f, 81f, Sex.FEMALE, 12000, 1.07f, 79f)
+        val profile = Profile(182.5f, 81f, Sex.FEMALE, 12000, 1.07f, 79f, 0.002f)
         repo.save(profile)
         assertEquals(profile, repo.current())
     }
@@ -46,10 +47,11 @@ class ProfileRepositoryTest {
     fun calibrationUpdateKeepsOtherFields() = runTest {
         val repo = tempProfileRepository(folder.root)
         repo.save(Profile(heightCm = 190f))
-        repo.setCalibration(0.95f)
+        repo.setCalibration(Calibration(0.95f, 0.003f))
         val p = repo.current()
         assertEquals(190f, p.heightCm)
         assertEquals(0.95f, p.strideCalibration)
+        assertEquals(0.003f, p.strideSlope)
     }
 
     @Test
@@ -57,5 +59,17 @@ class ProfileRepositoryTest {
         val repo = tempProfileRepository(folder.root)
         repo.markOnboarded()
         assertTrue(repo.onboarded.first())
+    }
+
+    @Test
+    fun resetClearsCalibrationAndRemembersWhen() = runTest {
+        val repo = tempProfileRepository(folder.root)
+        assertEquals(0L, repo.calibrationSince.first())
+        repo.setCalibration(Calibration(1.1f, 0.004f))
+        repo.resetCalibration(123_456L)
+        val p = repo.current()
+        assertEquals(1f, p.strideCalibration)
+        assertEquals(0f, p.strideSlope)
+        assertEquals(123_456L, repo.calibrationSince.first())
     }
 }

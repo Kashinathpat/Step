@@ -13,6 +13,7 @@ import com.step.sensor.AndroidStepSensorSource
 import com.step.sensor.StepSensorSource
 import com.step.tracking.TrackingController
 import com.step.walk.AndroidLocationSource
+import com.step.walk.StrideCalibrationUpdater
 import com.step.walk.WalkRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +27,7 @@ class AppContainer(
     val healthSync: HealthConnectSync,
     val walks: WalkRepository,
     val walkRecorder: WalkRecorder,
+    val strideCalibration: StrideCalibrationUpdater,
     val miuiSync: MiuiStepSync,
 ) {
     companion object {
@@ -36,10 +38,11 @@ class AppContainer(
             val sensor = AndroidStepSensorSource(context)
             val healthSync = HealthConnectSync(AndroidHealthDataSource(context), db.healthDao(), profiles)
             val walks = WalkRepository(db.walkDao())
+            val calibration = StrideCalibrationUpdater(walks, profiles)
             val recorder = WalkRecorder(
-                AndroidLocationSource(context), sensor, walks, profiles, CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                AndroidLocationSource(context), sensor, walks, profiles, calibration, CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )
-            return AppContainer(profiles, steps, sensor, TrackingController(sensor, steps), healthSync, walks, recorder, MiuiStepSync(AndroidMiuiStepSource(context), db.miuiDao(), profiles))
+            return AppContainer(profiles, steps, sensor, TrackingController(sensor, steps), healthSync, walks, recorder, calibration, MiuiStepSync(AndroidMiuiStepSource(context), db.miuiDao(), profiles))
         }
     }
 }

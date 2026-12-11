@@ -13,6 +13,7 @@ import com.step.domain.Profile
 import com.step.domain.TrackPoint
 import com.step.tracking.FakeStepSensorSource
 import com.step.walk.FakeLocationSource
+import com.step.walk.StrideCalibrationUpdater
 import com.step.walk.WalkRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +63,7 @@ class WalkViewModelTest {
         profiles = tempProfileRepository(folder.root)
         walks = WalkRepository(db.walkDao())
         recorderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        recorder = WalkRecorder(FakeLocationSource(), FakeStepSensorSource(), walks, profiles, recorderScope)
+        recorder = WalkRecorder(FakeLocationSource(), FakeStepSensorSource(), walks, profiles, StrideCalibrationUpdater(walks, profiles), recorderScope)
         viewModel = WalkViewModel(recorder, walks, profiles)
     }
 
@@ -122,7 +123,7 @@ class WalkViewModelTest {
     fun detailLoadsSplitsAndSpeed() = runTest {
         val points = (0..2200 step 10).map { TrackPoint(it * 1000L, 12.0, 77.0, 1.4 * it) }
         val id = walks.save(WalkSessionEntity(startMillis = 0, endMillis = 2_200_000, distanceMeters = 3_080.0, steps = 4_000, movingMillis = 2_200_000, calibratedTo = null), points)
-        val detail = WalkDetailViewModel(id, walks)
+        val detail = WalkDetailViewModel(id, walks, StrideCalibrationUpdater(walks, profiles))
         val state = withContext(Dispatchers.Default) { withTimeout(5_000) { detail.state.first { !it.loading } } }
         assertEquals(3, state.splits.count { it.complete })
         assertEquals(714_000.0, state.splits.first().durationMillis.toDouble(), 15_000.0)
@@ -133,7 +134,7 @@ class WalkViewModelTest {
 
     @Test
     fun detailOfMissingWalkHasNoSession() = runTest {
-        val detail = WalkDetailViewModel(999, walks)
+        val detail = WalkDetailViewModel(999, walks, StrideCalibrationUpdater(walks, profiles))
         val state = withContext(Dispatchers.Default) { withTimeout(5_000) { detail.state.first { !it.loading } } }
         assertNull(state.session)
         detail.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
@@ -142,11 +143,25 @@ class WalkViewModelTest {
     @Test
     fun deleteRemovesWalkAndCallsBack() = runTest {
         val id = walks.save(WalkSessionEntity(startMillis = 1, endMillis = 2, distanceMeters = 100.0, steps = 10, movingMillis = 1, calibratedTo = null), emptyList())
-        val detail = WalkDetailViewModel(id, walks)
+        val detail = WalkDetailViewModel(id, walks, StrideCalibrationUpdater(walks, profiles))
         var done = false
         detail.delete { done = true }
         withContext(Dispatchers.Default) { withTimeout(5_000) { while (!done) delay(10) } }
         assertNull(walks.session(id))
+        detail.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
+    }
+
+    @Test
+    fun deletingTheOnlyCalibratingWalkRestoresNeutralCalibration() = runTest {
+        profiles.save(Profile(heightCm = 180f))
+        val id = walks.save(WalkSessionEntity(startMillis = 1, endMillis = 800_000, distanceMeters = 1_000.0, steps = 1_217, movingMillis = 730_200, calibratedTo = null), emptyList())
+        val updater = StrideCalibrationUpdater(walks, profiles)
+        assertTrue(updater.apply().factor > 1.01f)
+        val detail = WalkDetailViewModel(id, walks, updater)
+        var done = false
+        detail.delete { done = true }
+        withContext(Dispatchers.Default) { withTimeout(5_000) { while (!done) delay(10) } }
+        assertEquals(1f, profiles.current().strideCalibration, 0f)
         detail.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
     }
 }

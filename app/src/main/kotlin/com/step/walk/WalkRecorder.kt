@@ -5,6 +5,7 @@ import com.step.data.WalkRepository
 import com.step.data.WalkSessionEntity
 import com.step.domain.CounterReading
 import com.step.domain.StrideCalibrator
+import com.step.domain.WalkSample
 import com.step.domain.WalkMath
 import com.step.domain.WalkSnapshot
 import com.step.domain.WalkTracker
@@ -36,6 +37,7 @@ class WalkRecorder(
     private val sensor: StepSensorSource,
     private val walks: WalkRepository,
     private val profiles: ProfileRepository,
+    private val calibration: StrideCalibrationUpdater,
     private val scope: CoroutineScope,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
@@ -103,8 +105,10 @@ class WalkRecorder(
 
         return withContext(NonCancellable) {
             val moving = WalkMath.movingMillis(track)
-            val calibrated = StrideCalibrator.updated(profiles.current(), steps, moving, distance)
-            if (calibrated != null) profiles.setCalibration(calibrated)
+            val sample = WalkSample(steps, moving, distance)
+            val usable = StrideCalibrator.isValid(profiles.current(), sample)
+            val updated = calibration.apply(sample)
+            val calibrated = if (usable) updated.factor else null
             walks.save(
                 WalkSessionEntity(
                     startMillis = walk.startMillis,

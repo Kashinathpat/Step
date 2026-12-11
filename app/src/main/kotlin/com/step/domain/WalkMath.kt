@@ -80,21 +80,3 @@ class WalkTracker(
         speedProfile = WalkMath.speedProfile(points),
     )
 }
-
-object StrideCalibrator {
-    const val MIN_DISTANCE_METERS = 300.0
-    const val MIN_STEPS = 300
-    private const val SMOOTHING = 0.3f
-    private val SPEED_RANGE = 0.6..4.5
-
-    // Moves the calibration toward what GPS measured; null when the walk is too short or odd to trust.
-    fun updated(profile: Profile, steps: Int, movingMillis: Long, gpsMeters: Double): Float? {
-        if (profile.manualStrideCm != null) return null
-        if (steps < MIN_STEPS || gpsMeters < MIN_DISTANCE_METERS || movingMillis <= 0) return null
-        if (gpsMeters / (movingMillis / 1000.0) !in SPEED_RANGE) return null
-        val cadence = StrideModel.cadence(steps, movingMillis)
-        val modelled = StrideModel.distanceMeters(profile, steps, cadence)
-        val ratio = (gpsMeters / modelled).toFloat().coerceIn(0.7f, 1.3f)
-        return (profile.strideCalibration * ((1 - SMOOTHING) + SMOOTHING * ratio)).coerceIn(0.7f, 1.4f)
-    }
-}

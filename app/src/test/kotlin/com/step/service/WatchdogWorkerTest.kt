@@ -22,6 +22,7 @@ import com.step.miui.MiuiStepSync
 import com.step.tracking.FakeStepSensorSource
 import com.step.tracking.TrackingController
 import com.step.walk.FakeLocationSource
+import com.step.walk.StrideCalibrationUpdater
 import com.step.walk.WalkRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -59,8 +60,8 @@ class WatchdogWorkerTest {
         source = FakeStepSensorSource()
         healthSync = HealthConnectSync(health, db.healthDao(), profiles)
         val walks = WalkRepository(db.walkDao())
-        val recorder = WalkRecorder(FakeLocationSource(), source, walks, profiles, CoroutineScope(Dispatchers.Default))
-        app.container = AppContainer(profiles, steps, source, TrackingController(source, steps), healthSync, walks, recorder, MiuiStepSync(FakeMiuiStepSource(), db.miuiDao(), profiles))
+        val recorder = WalkRecorder(FakeLocationSource(), source, walks, profiles, StrideCalibrationUpdater(walks, profiles), CoroutineScope(Dispatchers.Default))
+        app.container = AppContainer(profiles, steps, source, TrackingController(source, steps), healthSync, walks, recorder, StrideCalibrationUpdater(walks, profiles), MiuiStepSync(FakeMiuiStepSource(), db.miuiDao(), profiles))
     }
 
     @After

@@ -17,6 +17,9 @@ abstract class WalkDao {
     @Query("SELECT * FROM walk_session ORDER BY startMillis DESC")
     abstract fun observeSessions(): Flow<List<WalkSessionEntity>>
 
+    @Query("SELECT * FROM walk_session WHERE startMillis >= :since ORDER BY startMillis DESC LIMIT :limit")
+    abstract suspend fun recentSessions(since: Long, limit: Int): List<WalkSessionEntity>
+
     @Query("SELECT * FROM walk_session WHERE id = :id")
     abstract suspend fun session(id: Long): WalkSessionEntity?
 

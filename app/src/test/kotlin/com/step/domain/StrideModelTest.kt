@@ -14,14 +14,39 @@ class StrideModelTest {
     }
 
     @Test
-    fun calibrationScalesBaseStride() {
-        assertEquals(0.747 * 1.1, StrideModel.baseStrideMeters(male.copy(strideCalibration = 1.1f)), 1e-3)
+    fun calibrationScalesStrideAtNormalCadence() {
+        assertEquals(0.747 * 1.1, StrideModel.strideMeters(male.copy(strideCalibration = 1.1f), 100.0), 1e-3)
+    }
+
+    @Test
+    fun slopeChangesCorrectionWithCadence() {
+        val p = male.copy(strideCalibration = 1.0f, strideSlope = 0.004f)
+        assertEquals(1.0, StrideModel.correction(p, 100.0), 1e-6)
+        assertEquals(1.04, StrideModel.correction(p, 110.0), 1e-6)
+        assertEquals(0.96, StrideModel.correction(p, 90.0), 1e-6)
+    }
+
+    @Test
+    fun correctionIsBoundedAndCadenceIsClamped() {
+        val steep = male.copy(strideCalibration = 1.4f, strideSlope = 0.02f)
+        assertEquals(1.4, StrideModel.correction(steep, 100.0), 1e-6)
+        assertEquals(1.5, StrideModel.correction(steep, 200.0), 1e-9)
+        assertEquals(0.6, StrideModel.correction(male.copy(strideCalibration = 0.7f, strideSlope = 0.02f), 10.0), 1e-9)
     }
 
     @Test
     fun manualStrideOverridesHeightAndCalibration() {
-        val p = male.copy(manualStrideCm = 80f, strideCalibration = 1.3f)
+        val p = male.copy(manualStrideCm = 80f, strideCalibration = 1.3f, strideSlope = 0.01f)
         assertEquals(0.80, StrideModel.baseStrideMeters(p), 1e-9)
+        assertEquals(1.0, StrideModel.correction(p, 130.0), 1e-9)
+        assertEquals(0.80, StrideModel.strideMeters(p, 100.0), 1e-9)
+    }
+
+    @Test
+    fun priorStrideIgnoresCalibrationAndManualStride() {
+        val p = male.copy(strideCalibration = 1.2f, strideSlope = 0.005f, manualStrideCm = 90f)
+        assertEquals(0.747, StrideModel.priorStrideMeters(p, 100.0), 1e-3)
+        assertEquals(0.747 * 1.15, StrideModel.priorStrideMeters(p, 140.0), 1e-3)
     }
 
     @Test

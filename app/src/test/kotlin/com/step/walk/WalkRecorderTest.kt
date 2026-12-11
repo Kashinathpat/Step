@@ -56,7 +56,7 @@ class WalkRecorderTest {
         location = FakeLocationSource()
         sensor = FakeStepSensorSource()
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        recorder = WalkRecorder(location, sensor, walks, profiles, scope) { now }
+        recorder = WalkRecorder(location, sensor, walks, profiles, StrideCalibrationUpdater(walks, profiles), scope) { now }
     }
 
     @After

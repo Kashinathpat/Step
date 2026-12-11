@@ -62,7 +62,7 @@ fun SettingsContent(
 @Composable
 private fun StrideSection(profile: Profile, onChange: (Profile) -> Unit) {
     var manual by rememberSaveable { mutableStateOf(profile.manualStrideCm?.let(::formatNumber).orEmpty()) }
-    val stride = StrideModel.baseStrideMeters(profile) * 100
+    val stride = StrideModel.strideMeters(profile, StrideModel.DEFAULT_CADENCE) * 100
     Text(
         "Walking stride: %.1f cm".format(stride),
         style = MaterialTheme.typography.titleMedium,
@@ -85,8 +85,8 @@ private fun StrideSection(profile: Profile, onChange: (Profile) -> Unit) {
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedButton(
-            onClick = { onChange(profile.copy(strideCalibration = 1f)) },
-            enabled = profile.strideCalibration != 1f,
+            onClick = { onChange(profile.copy(strideCalibration = 1f, strideSlope = 0f)) },
+            enabled = profile.strideCalibration != 1f || profile.strideSlope != 0f,
         ) { Text("Reset calibration") }
     }
 }

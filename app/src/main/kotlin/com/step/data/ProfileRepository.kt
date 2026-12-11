@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.step.domain.Calibration
 import com.step.domain.Profile
 import com.step.domain.Sex
 import kotlinx.coroutines.flow.Flow
@@ -29,6 +30,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
             dailyGoal = prefs[GOAL] ?: defaults.dailyGoal,
             strideCalibration = prefs[CALIBRATION] ?: defaults.strideCalibration,
             manualStrideCm = prefs[MANUAL_STRIDE],
+            strideSlope = prefs[STRIDE_SLOPE] ?: defaults.strideSlope,
         )
     }
 
@@ -47,13 +49,27 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
             prefs[SEX] = profile.sex.name
             prefs[GOAL] = profile.dailyGoal
             prefs[CALIBRATION] = profile.strideCalibration
+            prefs[STRIDE_SLOPE] = profile.strideSlope
             val manual = profile.manualStrideCm
             if (manual == null) prefs.remove(MANUAL_STRIDE) else prefs[MANUAL_STRIDE] = manual
         }
     }
 
-    suspend fun setCalibration(value: Float) {
-        store.edit { it[CALIBRATION] = value }
+    val calibrationSince: Flow<Long> = store.data.map { it[CALIBRATION_SINCE] ?: 0L }
+
+    suspend fun setCalibration(calibration: Calibration) {
+        store.edit {
+            it[CALIBRATION] = calibration.factor
+            it[STRIDE_SLOPE] = calibration.slopePerSpm
+        }
+    }
+
+    suspend fun resetCalibration(sinceMillis: Long) {
+        store.edit {
+            it[CALIBRATION] = Calibration.NEUTRAL.factor
+            it[STRIDE_SLOPE] = Calibration.NEUTRAL.slopePerSpm
+            it[CALIBRATION_SINCE] = sinceMillis
+        }
     }
 
     suspend fun setLastHealthSync(millis: Long) {
@@ -75,6 +91,8 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val GOAL = intPreferencesKey("daily_goal")
         val CALIBRATION = floatPreferencesKey("stride_calibration")
         val MANUAL_STRIDE = floatPreferencesKey("manual_stride_cm")
+        val STRIDE_SLOPE = floatPreferencesKey("stride_slope")
+        val CALIBRATION_SINCE = longPreferencesKey("calibration_since")
         val ONBOARDED = intPreferencesKey("onboarded")
         val LAST_HEALTH_SYNC = longPreferencesKey("last_health_sync")
         val LAST_MIUI_SYNC = longPreferencesKey("last_miui_sync")

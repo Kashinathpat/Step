@@ -226,7 +226,7 @@ private fun WalkRoute(container: AppContainer, padding: PaddingValues) {
     } else {
         BackHandler { openWalk = null }
         val viewModel = viewModel<WalkDetailViewModel>(key = "walk-$id", factory = viewModelFactory {
-            initializer { WalkDetailViewModel(id, container.walks) }
+            initializer { WalkDetailViewModel(id, container.walks, container.strideCalibration) }
         })
         val state by viewModel.state.collectAsStateWithLifecycle()
         WalkDetailContent(

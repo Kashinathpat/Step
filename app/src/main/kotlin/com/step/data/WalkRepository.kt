@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.Flow
 class WalkRepository(private val dao: WalkDao) {
     fun observeSessions(): Flow<List<WalkSessionEntity>> = dao.observeSessions()
 
+    suspend fun recentSessions(since: Long, limit: Int): List<WalkSessionEntity> = dao.recentSessions(since, limit)
+
     suspend fun session(id: Long): WalkSessionEntity? = dao.session(id)
 
     suspend fun points(id: Long): List<TrackPoint> = dao.points(id).map {

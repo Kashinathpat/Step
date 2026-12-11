@@ -8,6 +8,7 @@ import com.step.data.WalkSessionEntity
 import com.step.domain.Split
 import com.step.domain.SpeedPoint
 import com.step.domain.WalkMath
+import com.step.walk.StrideCalibrationUpdater
 import com.step.walk.WalkRecorder
 import com.step.walk.WalkState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,7 +71,11 @@ data class WalkDetailState(
     val speed: List<SpeedPoint> = emptyList(),
 )
 
-class WalkDetailViewModel(private val id: Long, private val walks: WalkRepository) : ViewModel() {
+class WalkDetailViewModel(
+    private val id: Long,
+    private val walks: WalkRepository,
+    private val calibration: StrideCalibrationUpdater,
+) : ViewModel() {
     private val mutable = MutableStateFlow(WalkDetailState())
     val state: StateFlow<WalkDetailState> = mutable
 
@@ -90,6 +95,7 @@ class WalkDetailViewModel(private val id: Long, private val walks: WalkRepositor
     fun delete(onDone: () -> Unit) {
         viewModelScope.launch {
             walks.delete(id)
+            calibration.apply()
             onDone()
         }
     }

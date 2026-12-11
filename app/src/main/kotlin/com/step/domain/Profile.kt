@@ -9,4 +9,5 @@ data class Profile(
     val dailyGoal: Int = 8000,
     val strideCalibration: Float = 1f,
     val manualStrideCm: Float? = null,
+    val strideSlope: Float = 0f,
 )
