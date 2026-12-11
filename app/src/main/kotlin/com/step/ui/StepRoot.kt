@@ -7,18 +7,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.DirectionsRun
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,13 +20,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.step.AppContainer
+import com.step.domain.Formatters
 import com.step.domain.Profile
 import com.step.healthconnect.AndroidHealthDataSource
 import com.step.healthconnect.HealthConnectViewModel
@@ -50,23 +41,21 @@ import com.step.ui.settings.BackgroundSettingsLauncher
 import com.step.ui.settings.SettingsContent
 import com.step.ui.settings.SettingsViewModel
 import com.step.tracking.TrackingStarter
+import com.step.ui.shell.SettingsSheet
+import com.step.ui.shell.StepShell
+import com.step.ui.shell.Tab
+import com.step.ui.theme.wallpaperColorsAvailable
 import com.step.ui.today.TodayContent
 import com.step.ui.today.TodayViewModel
 import com.step.ui.walk.WalkContent
 import com.step.ui.walk.WalkDetailContent
 import com.step.ui.walk.WalkDetailViewModel
 import com.step.ui.walk.WalkViewModel
+import com.step.walk.WalkState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
-
-private enum class Tab(val label: String, val icon: ImageVector) {
-    Today("Today", Icons.Filled.DirectionsWalk),
-    History("History", Icons.Filled.BarChart),
-    Walk("Walk", Icons.AutoMirrored.Filled.DirectionsRun),
-    Settings("Settings", Icons.Filled.Settings),
-}
 
 @Composable
 fun StepRoot(
@@ -122,28 +111,31 @@ private fun OnboardingRoute(
 @Composable
 private fun MainShell(container: AppContainer, permissionGranted: Boolean, onRequestPermission: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach {
-                    NavigationBarItem(
-                        selected = tab == it,
-                        onClick = { tab = it },
-                        icon = { Icon(it.icon, contentDescription = null) },
-                        label = { Text(it.label) },
-                    )
-                }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var detailOpen by rememberSaveable { mutableStateOf(false) }
+    val walk by container.walkRecorder.state.collectAsStateWithLifecycle()
+    val banner = (walk as? WalkState.Active)?.takeIf { tab != Tab.Walk }?.let { walkBannerText(it) }
+    Box(Modifier.fillMaxSize()) {
+        StepShell(
+            tab = tab,
+            onTabChange = { tab = it },
+            title = if (detailOpen) null else tab.label,
+            onOpenSettings = { settingsOpen = true },
+            walkBanner = banner,
+            onBannerClick = { tab = Tab.Walk },
+        ) { padding ->
+            when (tab) {
+                Tab.Today -> TodayRoute(container, permissionGranted, onRequestPermission, padding)
+                Tab.History -> HistoryRoute(container, padding) { detailOpen = it }
+                Tab.Walk -> WalkRoute(container, padding) { detailOpen = it }
             }
-        },
-    ) { padding ->
-        when (tab) {
-            Tab.Today -> TodayRoute(container, permissionGranted, onRequestPermission, padding)
-            Tab.History -> HistoryRoute(container, padding)
-            Tab.Walk -> WalkRoute(container, padding)
-            Tab.Settings -> SettingsRoute(container, padding)
         }
+        SettingsSheet(settingsOpen, { settingsOpen = false }) { padding -> SettingsRoute(container, padding) }
     }
 }
+
+fun walkBannerText(walk: WalkState.Active): String =
+    "${Formatters.kilometers(walk.snapshot.distanceMeters)} km \u00B7 ${Formatters.clock(walk.snapshot.elapsedMillis)}"
 
 @Composable
 private fun TodayRoute(
@@ -170,9 +162,16 @@ private fun TodayRoute(
 }
 
 @Composable
-private fun HistoryRoute(container: AppContainer, padding: PaddingValues) {
+private fun DetailReporter(open: Boolean, onChange: (Boolean) -> Unit) {
+    LaunchedEffect(open) { onChange(open) }
+    DisposableEffect(Unit) { onDispose { onChange(false) } }
+}
+
+@Composable
+private fun HistoryRoute(container: AppContainer, padding: PaddingValues, onDetailChange: (Boolean) -> Unit) {
     var openDay by rememberSaveable { mutableStateOf<Long?>(null) }
     val day = openDay?.let(LocalDate::ofEpochDay)
+    DetailReporter(day != null, onDetailChange)
     if (day == null) {
         val viewModel = viewModel<HistoryViewModel>(factory = viewModelFactory {
             initializer { HistoryViewModel(container.steps, container.profiles) }
@@ -198,9 +197,10 @@ private fun HistoryRoute(container: AppContainer, padding: PaddingValues) {
 }
 
 @Composable
-private fun WalkRoute(container: AppContainer, padding: PaddingValues) {
+private fun WalkRoute(container: AppContainer, padding: PaddingValues, onDetailChange: (Boolean) -> Unit) {
     val context = LocalContext.current
     var openWalk by rememberSaveable { mutableStateOf<Long?>(null) }
+    DetailReporter(openWalk != null, onDetailChange)
     var locationGranted by remember { mutableStateOf(TrackingStarter.hasLocationPermission(context)) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         locationGranted = TrackingStarter.hasLocationPermission(context)
@@ -259,9 +259,13 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val calibration by viewModel.calibrationInfo.collectAsStateWithLifecycle()
     val miuiState by miui.state.collectAsStateWithLifecycle()
+    val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val healthState by health.state.collectAsStateWithLifecycle()
     profile?.let {
         SettingsContent(
+            appearance = appearance,
+            onAppearanceChange = viewModel::setAppearance,
+            wallpaperAvailable = wallpaperColorsAvailable(),
             profile = it,
             onChange = viewModel::update,
             calibration = calibration,

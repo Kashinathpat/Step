@@ -30,7 +30,7 @@ class OnboardingContentTest {
     private var health: HealthUiState = HealthUiState.NotConnected
 
     private fun show(page: Int, granted: Boolean) = rule.setContent {
-        StepTheme(dynamicColor = false) {
+        StepTheme() {
             OnboardingContent(
                 page = page,
                 permissionGranted = granted,

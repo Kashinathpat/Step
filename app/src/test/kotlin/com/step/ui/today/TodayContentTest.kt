@@ -42,7 +42,7 @@ class TodayContentTest {
         sensor: Boolean = true,
         onGrant: () -> Unit = {},
     ) = rule.setContent {
-        StepTheme(dynamicColor = false) {
+        StepTheme() {
             TodayContent(
                 state = state,
                 date = LocalDate.of(2026, 3, 10),

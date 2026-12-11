@@ -36,14 +36,14 @@ class ComponentsTest {
 
     @Test
     fun animatedCountExposesWholeNumberToAccessibility() {
-        rule.setContent { StepTheme(dynamicColor = false) { AnimatedCount("12,345", MaterialTheme.typography.displayLarge) } }
+        rule.setContent { StepTheme() { AnimatedCount("12,345", MaterialTheme.typography.displayLarge) } }
         rule.onNodeWithContentDescription("12,345").assertIsDisplayed()
     }
 
     @Test
     fun animatedCountFollowsNewValue() {
         var text by mutableStateOf("99")
-        rule.setContent { StepTheme(dynamicColor = false) { AnimatedCount(text, MaterialTheme.typography.displayLarge) } }
+        rule.setContent { StepTheme() { AnimatedCount(text, MaterialTheme.typography.displayLarge) } }
         rule.onNodeWithContentDescription("99").assertIsDisplayed()
         text = "100"
         rule.waitForIdle()
@@ -53,7 +53,7 @@ class ComponentsTest {
     @Test
     fun statTileDescribesItself() {
         rule.setContent {
-            StepTheme(dynamicColor = false) {
+            StepTheme() {
                 StatTile(Icons.Filled.Timer, "Distance", "4.20", "km", Color.White, Color.Black, Color.Gray)
             }
         }
@@ -65,7 +65,7 @@ class ComponentsTest {
         val taps = mutableListOf<Int?>()
         var selected by mutableStateOf<Int?>(null)
         rule.setContent {
-            StepTheme(dynamicColor = false) {
+            StepTheme() {
                 Box(Modifier.width(240.dp)) {
                     BarChart(
                         values = listOf(1f, 2f, 3f, 4f),
@@ -87,7 +87,7 @@ class ComponentsTest {
     @Test
     fun barChartHandlesEmptyData() {
         rule.setContent {
-            StepTheme(dynamicColor = false) {
+            StepTheme() {
                 BarChart(emptyList(), emptyList(), "empty chart", Modifier.fillMaxWidth().height(80.dp))
             }
         }
@@ -99,7 +99,7 @@ class ComponentsTest {
         val taps = mutableListOf<Int?>()
         var selected by mutableStateOf<Int?>(null)
         rule.setContent {
-            StepTheme(dynamicColor = false) {
+            StepTheme() {
                 Box(Modifier.width(300.dp)) {
                     LineChart(
                         values = listOf(1f, 3f, 2f, 5f, 4f),
@@ -121,7 +121,7 @@ class ComponentsTest {
     @Test
     fun lineChartHandlesEmptyAndSinglePoint() {
         rule.setContent {
-            StepTheme(dynamicColor = false) {
+            StepTheme() {
                 LineChart(listOf(2f), listOf("x"), "single", Modifier.fillMaxWidth().height(80.dp))
             }
         }

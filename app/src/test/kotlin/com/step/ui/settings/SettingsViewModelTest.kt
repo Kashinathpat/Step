@@ -8,9 +8,13 @@ import com.step.data.WalkRepository
 import com.step.data.WalkSessionEntity
 import com.step.data.inMemoryDb
 import com.step.data.tempProfileRepository
+import com.step.domain.Accent
+import com.step.domain.Appearance
 import com.step.domain.Calibration
 import com.step.domain.CalibrationInfo
+import com.step.domain.MotionMode
 import com.step.domain.Profile
+import com.step.domain.ThemeMode
 import com.step.walk.StrideCalibrationUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -81,5 +85,14 @@ class SettingsViewModelTest {
         await { viewModel.calibrationInfo.first { it == CalibrationInfo.NONE } }
         await { while (profiles.current().strideCalibration != 1f) delay(10) }
         assertEquals(0f, profiles.current().strideSlope, 0f)
+    }
+
+    @Test
+    fun appearanceIsSavedAndObserved() = runTest {
+        assertEquals(Appearance(), await { viewModel.appearance.first() })
+        viewModel.setAppearance(Appearance(ThemeMode.DARK, Accent.TEAL, MotionMode.STANDARD))
+        val saved = await { viewModel.appearance.first { it.accent == Accent.TEAL } }
+        assertEquals(ThemeMode.DARK, saved.theme)
+        assertEquals(MotionMode.STANDARD, saved.motion)
     }
 }

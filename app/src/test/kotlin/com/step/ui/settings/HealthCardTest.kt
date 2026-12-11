@@ -5,12 +5,17 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.step.domain.Accent
+import com.step.domain.Appearance
 import com.step.domain.CalibrationInfo
 import com.step.domain.Confidence
+import com.step.domain.MotionMode
 import com.step.domain.Profile
+import com.step.domain.ThemeMode
 import com.step.healthconnect.HealthUiState
 import com.step.miui.MiuiUiState
 import com.step.ui.theme.StepTheme
@@ -35,13 +40,19 @@ class HealthCardTest {
     private var miui: MiuiUiState = MiuiUiState.Hidden
     private var miuiReimport = 0
     private var resets = 0
+    private var appearance = Appearance()
+    private var wallpaper = true
+    private val appearanceChanges = mutableListOf<Appearance>()
     private var calibration = CalibrationInfo.NONE
     private var profile = Profile()
     private val opened = mutableListOf<GuidanceAction>()
 
     private fun show(state: HealthUiState) = rule.setContent {
-        StepTheme(dynamicColor = false) {
+        StepTheme() {
             SettingsContent(
+                appearance = appearance,
+                onAppearanceChange = { appearanceChanges += it },
+                wallpaperAvailable = wallpaper,
                 profile = profile,
                 onChange = {},
                 calibration = calibration,
@@ -193,6 +204,44 @@ class HealthCardTest {
         show(HealthUiState.Loading)
         rule.onNodeWithText("Using your custom stride.").assertIsDisplayed()
         rule.onNodeWithText("Calibration x1.00 - Not calibrated yet").assertDoesNotExist()
+    }
+
+    @Test
+    fun themeChoiceIsReported() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Dark").performClick()
+        assertEquals(ThemeMode.DARK, appearanceChanges.last().theme)
+    }
+
+    @Test
+    fun motionChoiceIsReported() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Standard").performClick()
+        assertEquals(MotionMode.STANDARD, appearanceChanges.last().motion)
+    }
+
+    @Test
+    fun accentSwatchesAreReported() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithContentDescription("Teal accent").performClick()
+        assertEquals(Accent.TEAL, appearanceChanges.last().accent)
+        rule.onNodeWithContentDescription("Wallpaper accent").performClick()
+        assertEquals(Accent.WALLPAPER, appearanceChanges.last().accent)
+    }
+
+    @Test
+    fun wallpaperSwatchIsHiddenWhereUnavailable() {
+        wallpaper = false
+        show(HealthUiState.Loading)
+        rule.onNodeWithContentDescription("Wallpaper accent").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Olive accent").assertIsDisplayed()
+    }
+
+    @Test
+    fun currentAccentIsNamed() {
+        appearance = Appearance(accent = Accent.TERRACOTTA)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Accent: Terracotta").assertIsDisplayed()
     }
 
     @Test

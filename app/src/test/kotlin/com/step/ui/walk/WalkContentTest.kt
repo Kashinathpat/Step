@@ -44,7 +44,7 @@ class WalkContentTest {
     )
 
     private fun show(state: WalkUiState, granted: Boolean = true) = rule.setContent {
-        StepTheme(dynamicColor = false) {
+        StepTheme() {
             WalkContent(
                 state = state,
                 locationGranted = granted,
@@ -139,7 +139,7 @@ class WalkDetailContentTest {
     )
 
     private fun show(state: WalkDetailState) = rule.setContent {
-        StepTheme(dynamicColor = false) {
+        StepTheme() {
             WalkDetailContent(state, { backs++ }, { deletes++ }, PaddingValues())
         }
     }

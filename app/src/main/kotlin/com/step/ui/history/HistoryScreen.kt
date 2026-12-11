@@ -78,7 +78,6 @@ fun HistoryContent(
             .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("History", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
         PeriodSelector(state.period, onPeriodChange)
         RangeHeader(state, onPrevious, onNext)
         SummaryGrid(state)

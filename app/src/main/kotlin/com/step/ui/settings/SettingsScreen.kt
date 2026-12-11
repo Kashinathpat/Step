@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.step.domain.Appearance
 import com.step.domain.CalibrationInfo
 import com.step.domain.Profile
 import com.step.healthconnect.HealthUiState
@@ -36,6 +37,9 @@ import java.util.Locale
 
 @Composable
 fun SettingsContent(
+    appearance: Appearance,
+    onAppearanceChange: (Appearance) -> Unit,
+    wallpaperAvailable: Boolean,
     profile: Profile,
     onChange: (Profile) -> Unit,
     calibration: CalibrationInfo,
@@ -55,7 +59,7 @@ fun SettingsContent(
         modifier.verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Settings", style = MaterialTheme.typography.displaySmall, modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp))
+        Card("Appearance") { AppearanceSection(appearance, onAppearanceChange, wallpaperAvailable) }
         Card("Profile") { ProfileForm(profile, onChange) }
         Card("Stride") { StrideSection(profile, calibration, onChange, onResetCalibration) }
         if (miui != MiuiUiState.Hidden) Card("Xiaomi step history") { MiuiSection(miui, onReimportMiui) }

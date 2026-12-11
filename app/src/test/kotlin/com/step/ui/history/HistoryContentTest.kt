@@ -62,7 +62,7 @@ class HistoryContentTest {
     private var opened: LocalDate? = null
 
     private fun show(state: HistoryState) = rule.setContent {
-        StepTheme(dynamicColor = false) {
+        StepTheme() {
             HistoryContent(
                 state = state,
                 onPeriodChange = { period = it },
@@ -186,7 +186,7 @@ class DayDetailContentTest {
             splits = listOf(Split(1, 1000.0, 600_000, true)),
         )
         rule.setContent {
-            StepTheme(dynamicColor = false) {
+            StepTheme() {
                 DayDetailContent(
                     date = LocalDate.of(2026, 3, 10),
                     state = TodayState(stats, List(24) { if (it == 9) 700 else 0 }, 8_000),

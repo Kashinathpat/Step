@@ -42,7 +42,7 @@ class ProfileFormTest {
     private val changes = mutableListOf<Profile>()
 
     private fun show(profile: Profile = Profile()) = rule.setContent {
-        StepTheme(dynamicColor = false) { ProfileForm(profile, { changes += it }) }
+        StepTheme() { ProfileForm(profile, { changes += it }) }
     }
 
     @Test

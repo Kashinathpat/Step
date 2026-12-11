@@ -1,9 +1,13 @@
 package com.step.data
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.step.domain.Accent
+import com.step.domain.Appearance
 import com.step.domain.Calibration
+import com.step.domain.MotionMode
 import com.step.domain.Profile
 import com.step.domain.Sex
+import com.step.domain.ThemeMode
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -71,5 +75,22 @@ class ProfileRepositoryTest {
         assertEquals(1f, p.strideCalibration)
         assertEquals(0f, p.strideSlope)
         assertEquals(123_456L, repo.calibrationSince.first())
+    }
+
+    @Test
+    fun appearanceDefaultsToOliveSystemExpressive() = runTest {
+        val repo = tempProfileRepository(folder.root)
+        assertEquals(Appearance(ThemeMode.SYSTEM, Accent.OLIVE, MotionMode.EXPRESSIVE), repo.appearance.first())
+    }
+
+    @Test
+    fun appearanceRoundTripsAndStaysApartFromTheProfile() = runTest {
+        val repo = tempProfileRepository(folder.root)
+        repo.save(Profile(heightCm = 188f))
+        repo.setAppearance(Appearance(ThemeMode.DARK, Accent.WALLPAPER, MotionMode.STANDARD))
+        assertEquals(Appearance(ThemeMode.DARK, Accent.WALLPAPER, MotionMode.STANDARD), repo.appearance.first())
+        assertEquals(188f, repo.current().heightCm)
+        repo.save(Profile(heightCm = 170f))
+        assertEquals(ThemeMode.DARK, repo.appearance.first().theme)
     }
 }

@@ -56,7 +56,6 @@ fun TodayContent(
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Text("Today", style = MaterialTheme.typography.displaySmall)
             }
         }
         if (!sensorAvailable) {

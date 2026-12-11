@@ -9,9 +9,13 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.step.domain.Accent
+import com.step.domain.Appearance
 import com.step.domain.Calibration
+import com.step.domain.MotionMode
 import com.step.domain.Profile
 import com.step.domain.Sex
+import com.step.domain.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -37,6 +41,14 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
     val lastHealthSync: Flow<Long?> = store.data.map { it[LAST_HEALTH_SYNC] }
 
     val lastMiuiSync: Flow<Long?> = store.data.map { it[LAST_MIUI_SYNC] }
+
+    val appearance: Flow<Appearance> = store.data.map { prefs ->
+        Appearance(
+            theme = prefs[THEME_MODE].toEnum(ThemeMode.SYSTEM),
+            accent = prefs[ACCENT].toEnum(Accent.OLIVE),
+            motion = prefs[MOTION_MODE].toEnum(MotionMode.EXPRESSIVE),
+        )
+    }
 
     val onboarded: Flow<Boolean> = store.data.map { it[ONBOARDED] == 1 }
 
@@ -80,6 +92,14 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         store.edit { it[LAST_MIUI_SYNC] = millis }
     }
 
+    suspend fun setAppearance(appearance: Appearance) {
+        store.edit {
+            it[THEME_MODE] = appearance.theme.name
+            it[ACCENT] = appearance.accent.name
+            it[MOTION_MODE] = appearance.motion.name
+        }
+    }
+
     suspend fun markOnboarded() {
         store.edit { it[ONBOARDED] = 1 }
     }
@@ -96,5 +116,11 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val ONBOARDED = intPreferencesKey("onboarded")
         val LAST_HEALTH_SYNC = longPreferencesKey("last_health_sync")
         val LAST_MIUI_SYNC = longPreferencesKey("last_miui_sync")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ACCENT = stringPreferencesKey("accent")
+        val MOTION_MODE = stringPreferencesKey("motion_mode")
+
+        inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
+            this?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default
     }
 }

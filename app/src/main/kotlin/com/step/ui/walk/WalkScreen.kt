@@ -60,13 +60,6 @@ fun WalkContent(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item {
-            Text(
-                "Walk",
-                style = MaterialTheme.typography.displaySmall,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-            )
-        }
         val active = state.active
         if (active != null) {
             activeItems(active, onStop)

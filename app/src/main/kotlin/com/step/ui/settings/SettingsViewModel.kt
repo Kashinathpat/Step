@@ -3,6 +3,7 @@ package com.step.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.step.data.ProfileRepository
+import com.step.domain.Appearance
 import com.step.domain.CalibrationInfo
 import com.step.domain.Profile
 import com.step.walk.StrideCalibrationUpdater
@@ -20,6 +21,13 @@ class SettingsViewModel(
 
     val calibrationInfo: StateFlow<CalibrationInfo> = calibration.observeInfo()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CalibrationInfo.NONE)
+
+    val appearance: StateFlow<Appearance> = profiles.appearance
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Appearance())
+
+    fun setAppearance(appearance: Appearance) {
+        viewModelScope.launch { profiles.setAppearance(appearance) }
+    }
 
     fun update(profile: Profile) {
         viewModelScope.launch { profiles.save(profile) }
