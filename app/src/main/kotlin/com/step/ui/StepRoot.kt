@@ -92,14 +92,22 @@ private fun OnboardingRoute(
     var page by rememberSaveable { mutableIntStateOf(0) }
     var profile by remember { mutableStateOf(Profile()) }
     val scope = rememberCoroutineScope()
+    val health = viewModel<HealthConnectViewModel>(factory = viewModelFactory {
+        initializer { HealthConnectViewModel(container.healthSync, container.profiles) }
+    })
+    val healthState by health.state.collectAsStateWithLifecycle()
+    val launcher = rememberLauncherForActivityResult(AndroidHealthDataSource.permissionContract()) { health.refresh() }
+    LaunchedEffect(page) { if (page == 1) health.refresh() }
     OnboardingContent(
         page = page,
         permissionGranted = permissionGranted,
         profile = profile,
+        health = healthState,
+        onConnectHealth = { launcher.launch(HealthPermissions.ALL) },
         onRequestPermission = onRequestPermission,
         onProfileChange = { profile = it },
-        onNext = { page = 1 },
-        onBack = { page = 0 },
+        onNext = { page += 1 },
+        onBack = { page -= 1 },
         onFinish = {
             scope.launch {
                 container.profiles.save(profile)

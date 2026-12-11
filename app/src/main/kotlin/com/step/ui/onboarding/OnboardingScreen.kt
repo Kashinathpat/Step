@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.step.domain.Profile
+import com.step.healthconnect.HealthUiState
 import com.step.ui.settings.ProfileForm
 
 @Composable
@@ -27,6 +28,8 @@ fun OnboardingContent(
     page: Int,
     permissionGranted: Boolean,
     profile: Profile,
+    health: HealthUiState,
+    onConnectHealth: () -> Unit,
     onRequestPermission: () -> Unit,
     onProfileChange: (Profile) -> Unit,
     onNext: () -> Unit,
@@ -56,6 +59,8 @@ fun OnboardingContent(
             if (!permissionGranted) {
                 TextButton(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }
             }
+        } else if (page == 1) {
+            HealthPage(health, onConnectHealth, onNext, onBack)
         } else {
             Text("About you", style = MaterialTheme.typography.displaySmall)
             Text(
@@ -67,6 +72,41 @@ fun OnboardingContent(
                 OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) { Text("Back") }
                 Button(onClick = onFinish, modifier = Modifier.weight(1f)) { Text("Start") }
             }
+        }
+    }
+}
+
+@Composable
+private fun HealthPage(health: HealthUiState, onConnect: () -> Unit, onNext: () -> Unit, onBack: () -> Unit) {
+    Text("Past steps", style = MaterialTheme.typography.displaySmall)
+    Text(
+        "Bring in step history from other apps through Health Connect. " +
+            "Step only reads this data and never changes or adds anything there.",
+        style = MaterialTheme.typography.bodyLarge,
+    )
+    when (health) {
+        HealthUiState.Loading -> Text("Checking Health Connect...", style = MaterialTheme.typography.titleMedium)
+        HealthUiState.Unavailable -> Text(
+            "Health Connect is not available on this phone. You can skip this.",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        HealthUiState.UpdateRequired -> Text(
+            "Update Health Connect from the Play Store to use this. You can also connect later in Settings.",
+            style = MaterialTheme.typography.titleMedium,
+        )
+        HealthUiState.NotConnected -> Button(onClick = onConnect, modifier = Modifier.fillMaxWidth()) {
+            Text("Connect Health Connect")
+        }
+        is HealthUiState.Connected -> Text(
+            if (health.syncing) "Connected. Importing your history..." else "Connected. Your history is imported.",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) { Text("Back") }
+        Button(onClick = onNext, modifier = Modifier.weight(1f)) {
+            Text(if (health is HealthUiState.Connected) "Continue" else "Skip for now")
         }
     }
 }
