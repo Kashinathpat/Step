@@ -3,9 +3,6 @@ package com.step.healthconnect
 import com.step.data.HcHourEntity
 import com.step.data.HealthDao
 import com.step.data.ProfileRepository
-import com.step.data.StepDao
-import com.step.domain.HistoryMerger
-import com.step.domain.MinuteSample
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -15,15 +12,14 @@ sealed interface HealthStatus {
     data object Unavailable : HealthStatus
     data object UpdateRequired : HealthStatus
     data object NotConnected : HealthStatus
-    data class Connected(val canWrite: Boolean, val hasHistory: Boolean) : HealthStatus
+    data class Connected(val hasHistory: Boolean) : HealthStatus
 }
 
-data class SyncReport(val importedHours: Int, val writtenHours: Int)
+data class SyncReport(val importedHours: Int)
 
 class HealthConnectSync(
     private val source: HealthDataSource,
     private val health: HealthDao,
-    private val steps: StepDao,
     private val profiles: ProfileRepository,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val nowMillis: () -> Long = System::currentTimeMillis,
@@ -36,18 +32,14 @@ class HealthConnectSync(
         }
         val granted = source.grantedPermissions()
         if (HealthPermissions.READ_STEPS !in granted) return HealthStatus.NotConnected
-        return HealthStatus.Connected(
-            canWrite = HealthPermissions.WRITE_STEPS in granted,
-            hasHistory = HealthPermissions.READ_HISTORY in granted,
-        )
+        return HealthStatus.Connected(hasHistory = HealthPermissions.READ_HISTORY in granted)
     }
 
     suspend fun sync(full: Boolean = false): SyncReport? {
         val status = status() as? HealthStatus.Connected ?: return null
         val imported = importHours(status, full)
-        val written = if (status.canWrite) writeOwnHours() else 0
         profiles.setLastHealthSync(nowMillis())
-        return SyncReport(imported, written)
+        return SyncReport(imported)
     }
 
     private suspend fun importHours(status: HealthStatus.Connected, full: Boolean): Int {
@@ -79,26 +71,10 @@ class HealthConnectSync(
         return imported
     }
 
-    private suspend fun writeOwnHours(): Int {
-        val z = zone()
-        val now = Instant.ofEpochMilli(nowMillis()).atZone(z)
-        val from = now.toLocalDate().minusDays(WRITE_DAYS).atStartOfDay(z).toInstant().toEpochMilli()
-        val currentHour = now.truncatedTo(ChronoUnit.HOURS).toInstant().toEpochMilli()
-        val samples = steps.minutes(from, currentHour).map { MinuteSample(it.minuteStart, it.steps, it.activeMillis) }
-        val hours = HistoryMerger.ownByHour(samples, z)
-            .filter { it.value > 0 }
-            .map { HourSteps(it.key, it.value) }
-            .sortedBy { it.hourStart }
-        if (hours.isEmpty()) return 0
-        source.writeHourlySteps(hours) { z.rules.getOffset(Instant.ofEpochMilli(it)).totalSeconds }
-        return hours.size
-    }
-
     private companion object {
         const val MAX_HISTORY_DAYS = 365L
         const val FREE_HISTORY_DAYS = 30L
         const val RESYNC_DAYS = 3L
         const val CHUNK_DAYS = 30L
-        const val WRITE_DAYS = 7L
     }
 }

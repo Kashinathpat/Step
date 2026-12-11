@@ -4,11 +4,17 @@ import android.content.Context
 import com.step.data.ProfileRepository
 import com.step.data.StepDatabase
 import com.step.data.StepRepository
+import com.step.data.WalkRepository
 import com.step.healthconnect.AndroidHealthDataSource
 import com.step.healthconnect.HealthConnectSync
 import com.step.sensor.AndroidStepSensorSource
 import com.step.sensor.StepSensorSource
 import com.step.tracking.TrackingController
+import com.step.walk.AndroidLocationSource
+import com.step.walk.WalkRecorder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class AppContainer(
     val profiles: ProfileRepository,
@@ -16,6 +22,8 @@ class AppContainer(
     val sensor: StepSensorSource,
     val tracking: TrackingController,
     val healthSync: HealthConnectSync,
+    val walks: WalkRepository,
+    val walkRecorder: WalkRecorder,
 ) {
     companion object {
         fun create(context: Context): AppContainer {
@@ -23,8 +31,12 @@ class AppContainer(
             val profiles = ProfileRepository(context)
             val steps = StepRepository(db.stepDao(), db.healthDao(), profiles)
             val sensor = AndroidStepSensorSource(context)
-            val healthSync = HealthConnectSync(AndroidHealthDataSource(context), db.healthDao(), db.stepDao(), profiles)
-            return AppContainer(profiles, steps, sensor, TrackingController(sensor, steps), healthSync)
+            val healthSync = HealthConnectSync(AndroidHealthDataSource(context), db.healthDao(), profiles)
+            val walks = WalkRepository(db.walkDao())
+            val recorder = WalkRecorder(
+                AndroidLocationSource(context), sensor, walks, profiles, CoroutineScope(SupervisorJob() + Dispatchers.Default),
+            )
+            return AppContainer(profiles, steps, sensor, TrackingController(sensor, steps), healthSync, walks, recorder)
         }
     }
 }

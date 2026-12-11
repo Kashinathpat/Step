@@ -98,7 +98,7 @@ private fun HealthSection(state: HealthUiState, onConnect: () -> Unit, onSync: (
         )
         HealthUiState.NotConnected -> {
             Text(
-                "Import your past steps from other apps and share the steps counted here.",
+                "Import your past steps from other apps. Step only reads this data and never changes it.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -114,14 +114,11 @@ private fun HealthSection(state: HealthUiState, onConnect: () -> Unit, onSync: (
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
-            if (!state.canWrite) {
-                Text(
-                    "Write access is off, so steps counted here are not shared.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(onClick = onConnect) { Text("Grant access") }
-            }
+            Text(
+                "Step only reads your Health Connect data. It never changes or adds anything there.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = onSync, enabled = !state.syncing) { Text("Sync now") }
                 OutlinedButton(onClick = onReimport, enabled = !state.syncing) { Text("Re-import all") }

@@ -1,6 +1,7 @@
 package com.step.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "minute_bucket")
@@ -29,4 +30,25 @@ data class CounterStateEntity(
 data class HcHourEntity(
     @PrimaryKey val hourStart: Long,
     val steps: Int,
+)
+
+@Entity(tableName = "walk_session")
+data class WalkSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val startMillis: Long,
+    val endMillis: Long,
+    val distanceMeters: Double,
+    val steps: Int,
+    val movingMillis: Long,
+    val calibratedTo: Float?,
+)
+
+@Entity(tableName = "walk_point", indices = [Index("sessionId")])
+data class WalkPointEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val timeMillis: Long,
+    val distanceMeters: Double,
+    val latitude: Double,
+    val longitude: Double,
 )

@@ -16,31 +16,55 @@ import java.io.File
 class MigrationTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    private fun createVersionOneDatabase(name: String) {
-        val schema = JSONObject(File("schemas/com.step.data.StepDatabase/1.json").readText()).getJSONObject("database")
+    private fun createDatabase(name: String, version: Int) {
+        val schema = JSONObject(File("schemas/com.step.data.StepDatabase/$version.json").readText()).getJSONObject("database")
         val db = SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null)
         val entities = schema.getJSONArray("entities")
         for (i in 0 until entities.length()) {
             val entity = entities.getJSONObject(i)
-            db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
+            val table = entity.getString("tableName")
+            db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", table))
+            val indices = entity.optJSONArray("indices")
+            for (j in 0 until (indices?.length() ?: 0)) {
+                db.execSQL(indices!!.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+            }
         }
         val setup = schema.getJSONArray("setupQueries")
         for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
         db.execSQL("INSERT INTO minute_bucket(minuteStart, steps, activeMillis) VALUES (60000, 42, 1000)")
-        db.version = 1
+        db.version = version
         db.close()
     }
 
     @Test
     fun migrationFromOneToTwoKeepsDataAndAddsHealthTable() = runTest {
-        createVersionOneDatabase("migration.db")
+        createDatabase("migration.db", 1)
         val db = Room.databaseBuilder(context, StepDatabase::class.java, "migration.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         assertEquals(42, db.stepDao().minutes(0, 120_000).single().steps)
         db.healthDao().insertAll(listOf(HcHourEntity(3_600_000, 7)))
         assertEquals(7, db.healthDao().hours(0, Long.MAX_VALUE).single().steps)
+        val id = db.walkDao().save(WalkSessionEntity(startMillis = 1, endMillis = 2, distanceMeters = 3.0, steps = 4, movingMillis = 5, calibratedTo = null), emptyList())
+        assertEquals(3.0, db.walkDao().session(id)!!.distanceMeters, 0.0)
+        db.close()
+    }
+
+    @Test
+    fun migrationFromTwoToThreeAddsWalkTables() = runTest {
+        createDatabase("migration23.db", 2)
+        val db = Room.databaseBuilder(context, StepDatabase::class.java, "migration23.db")
+            .addMigrations(MIGRATION_2_3)
+            .allowMainThreadQueries()
+            .build()
+        assertEquals(42, db.stepDao().minutes(0, 120_000).single().steps)
+        val id = db.walkDao().save(
+            WalkSessionEntity(startMillis = 1, endMillis = 2, distanceMeters = 1500.0, steps = 2000, movingMillis = 900_000, calibratedTo = 1.05f),
+            listOf(WalkPointEntity(sessionId = 0, timeMillis = 1, distanceMeters = 0.0, latitude = 1.0, longitude = 2.0)),
+        )
+        assertEquals(1, db.walkDao().points(id).size)
+        assertEquals(1.05f, db.walkDao().session(id)!!.calibratedTo!!, 0.0001f)
         db.close()
     }
 }

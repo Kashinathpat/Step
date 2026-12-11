@@ -25,8 +25,8 @@ class PermissionsRationaleActivity : ComponentActivity() {
                     Column(Modifier.safeDrawingPadding().padding(24.dp)) {
                         Text("How Step uses Health Connect", style = MaterialTheme.typography.headlineMedium)
                         Text(
-                            "Step reads your past step counts from Health Connect so your history appears in the app, " +
-                                "and writes the steps it counts back so other apps can see them. " +
+                            "Step reads your past step counts from Health Connect so your history appears in the app. " +
+                                "It never writes or changes anything in Health Connect. " +
                                 "Your data stays on this phone and is never sent anywhere.",
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.padding(top = 16.dp),

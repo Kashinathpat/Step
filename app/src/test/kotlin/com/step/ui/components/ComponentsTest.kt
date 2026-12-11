@@ -21,6 +21,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.ui.components.charts.BarChart
+import com.step.ui.components.charts.LineChart
+import com.step.ui.components.charts.LineChartMath
 import com.step.ui.theme.StepTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -90,5 +92,49 @@ class ComponentsTest {
             }
         }
         rule.onNodeWithContentDescription("empty chart").assertIsDisplayed()
+    }
+
+    @Test
+    fun lineChartReportsNearestPoint() {
+        val taps = mutableListOf<Int?>()
+        var selected by mutableStateOf<Int?>(null)
+        rule.setContent {
+            StepTheme(dynamicColor = false) {
+                Box(Modifier.width(300.dp)) {
+                    LineChart(
+                        values = listOf(1f, 3f, 2f, 5f, 4f),
+                        xLabels = listOf("a", "", "", "", "e"),
+                        contentDescription = "line",
+                        modifier = Modifier.fillMaxWidth().height(100.dp),
+                        selectedIndex = selected,
+                        onSelect = { taps += it; selected = it },
+                    )
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("line").performTouchInput { click(Offset(width * 0.52f, 20f)) }
+        rule.onNodeWithContentDescription("line").performTouchInput { click(Offset(width * 0.52f, 20f)) }
+        rule.onNodeWithContentDescription("line").performTouchInput { click(Offset(width * 0.99f, 20f)) }
+        assertEquals(listOf(2, null, 4), taps)
+    }
+
+    @Test
+    fun lineChartHandlesEmptyAndSinglePoint() {
+        rule.setContent {
+            StepTheme(dynamicColor = false) {
+                LineChart(listOf(2f), listOf("x"), "single", Modifier.fillMaxWidth().height(80.dp))
+            }
+        }
+        rule.onNodeWithContentDescription("single").assertIsDisplayed()
+    }
+
+    @Test
+    fun lineChartMathPicksNearestPoint() {
+        assertEquals(0, LineChartMath.nearestIndex(0f, 100f, 5))
+        assertEquals(1, LineChartMath.nearestIndex(30f, 100f, 5))
+        assertEquals(4, LineChartMath.nearestIndex(100f, 100f, 5))
+        assertEquals(0, LineChartMath.nearestIndex(50f, 100f, 1))
+        assertEquals(null, LineChartMath.nearestIndex(-1f, 100f, 5))
+        assertEquals(null, LineChartMath.nearestIndex(50f, 100f, 0))
     }
 }

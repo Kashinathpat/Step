@@ -16,7 +16,6 @@ sealed interface HealthUiState {
     data object UpdateRequired : HealthUiState
     data object NotConnected : HealthUiState
     data class Connected(
-        val canWrite: Boolean,
         val lastSyncMillis: Long?,
         val syncing: Boolean,
         val failed: Boolean,
@@ -37,7 +36,7 @@ class HealthConnectViewModel(
             HealthStatus.Unavailable -> HealthUiState.Unavailable
             HealthStatus.UpdateRequired -> HealthUiState.UpdateRequired
             HealthStatus.NotConnected -> HealthUiState.NotConnected
-            is HealthStatus.Connected -> HealthUiState.Connected(s.canWrite, last, syncing, error)
+            is HealthStatus.Connected -> HealthUiState.Connected(last, syncing, error)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HealthUiState.Loading)
 

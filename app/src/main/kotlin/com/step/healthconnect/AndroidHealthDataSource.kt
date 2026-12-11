@@ -4,13 +4,10 @@ import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.records.StepsRecord
-import androidx.health.connect.client.records.metadata.Device
-import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Duration
 import java.time.Instant
-import java.time.ZoneOffset
 
 class AndroidHealthDataSource(private val context: Context) : HealthDataSource {
     private val client by lazy { HealthConnectClient.getOrCreate(context) }
@@ -34,31 +31,7 @@ class AndroidHealthDataSource(private val context: Context) : HealthDataSource {
         }
     }
 
-    override suspend fun writeHourlySteps(hours: List<HourSteps>, zoneOffsetSeconds: (Long) -> Int) {
-        hours.chunked(WRITE_CHUNK).forEach { chunk ->
-            val records = chunk.map { hour ->
-                val start = Instant.ofEpochMilli(hour.hourStart)
-                val offset = ZoneOffset.ofTotalSeconds(zoneOffsetSeconds(hour.hourStart))
-                StepsRecord(
-                    count = hour.steps.toLong(),
-                    startTime = start,
-                    startZoneOffset = offset,
-                    endTime = start.plus(Duration.ofHours(1)),
-                    endZoneOffset = offset,
-                    metadata = Metadata.autoRecorded(
-                        device = Device(type = Device.TYPE_PHONE),
-                        clientRecordId = "step-${hour.hourStart}",
-                        clientRecordVersion = hour.steps.toLong(),
-                    ),
-                )
-            }
-            client.insertRecords(records)
-        }
-    }
-
     companion object {
-        private const val WRITE_CHUNK = 500
-
         fun permissionContract() = PermissionController.createRequestPermissionResultContract()
     }
 }

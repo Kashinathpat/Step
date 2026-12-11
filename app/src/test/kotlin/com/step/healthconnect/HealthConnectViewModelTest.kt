@@ -43,7 +43,7 @@ class HealthConnectViewModelTest {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
         profiles = tempProfileRepository(folder.root)
         source = FakeHealthDataSource()
-        val sync = HealthConnectSync(source, db.healthDao(), db.stepDao(), profiles, nowMillis = { 1_800_000_000_000 })
+        val sync = HealthConnectSync(source, db.healthDao(), profiles, nowMillis = { 1_800_000_000_000 })
         viewModel = HealthConnectViewModel(sync, profiles)
     }
 
@@ -67,7 +67,6 @@ class HealthConnectViewModelTest {
         viewModel.refresh()
         val state = awaitState { it is HealthUiState.Connected && it.lastSyncMillis != null && !it.syncing } as HealthUiState.Connected
         assertEquals(1_800_000_000_000, state.lastSyncMillis)
-        assertTrue(state.canWrite)
         assertTrue(!state.failed)
     }
 

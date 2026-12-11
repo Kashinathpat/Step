@@ -41,7 +41,7 @@ class HealthConnectSyncTest {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
         profiles = tempProfileRepository(folder.root)
         source = FakeHealthDataSource()
-        sync = HealthConnectSync(source, db.healthDao(), db.stepDao(), profiles, { zone }, { now })
+        sync = HealthConnectSync(source, db.healthDao(), profiles, { zone }, { now })
     }
 
     @After
@@ -56,12 +56,12 @@ class HealthConnectSyncTest {
         source.availability = HealthAvailability.UPDATE_REQUIRED
         assertEquals(HealthStatus.UpdateRequired, sync.status())
         source.availability = HealthAvailability.AVAILABLE
-        source.granted = setOf(HealthPermissions.WRITE_STEPS)
+        source.granted = setOf(HealthPermissions.READ_HISTORY)
         assertEquals(HealthStatus.NotConnected, sync.status())
         source.granted = setOf(HealthPermissions.READ_STEPS)
-        assertEquals(HealthStatus.Connected(canWrite = false, hasHistory = false), sync.status())
+        assertEquals(HealthStatus.Connected(hasHistory = false), sync.status())
         source.granted = HealthPermissions.ALL
-        assertEquals(HealthStatus.Connected(canWrite = true, hasHistory = true), sync.status())
+        assertEquals(HealthStatus.Connected(hasHistory = true), sync.status())
     }
 
     @Test
@@ -121,39 +121,6 @@ class HealthConnectSyncTest {
         source.stepsByHour.remove(hour(today, 9))
         sync.sync()
         assertEquals(mapOf(hour(today, 8) to 150), storedHours())
-    }
-
-    @Test
-    fun finishedOwnHoursAreWrittenButNotTheCurrentOne() = runTest {
-        val dao = db.stepDao()
-        dao.addToMinute(hour(today, 9) + 5 * 60_000, 120, 60_000)
-        dao.addToMinute(hour(today, 9) + 40 * 60_000, 80, 60_000)
-        dao.addToMinute(hour(today, 11) + 10 * 60_000, 50, 60_000)
-        dao.addToMinute(hour(today, 12) + 10 * 60_000, 999, 60_000)
-        val report = sync.sync()!!
-        assertEquals(2, report.writtenHours)
-        assertEquals(listOf(HourSteps(hour(today, 9), 200), HourSteps(hour(today, 11), 50)), source.written)
-        assertEquals(listOf(0, 0), source.offsets)
-    }
-
-    @Test
-    fun writesUseLocalHourAndZoneOffset() = runTest {
-        val ist = ZoneId.of("Asia/Kolkata")
-        val istNow = today.atTime(18, 0).atZone(ist).toInstant().toEpochMilli()
-        val istSync = HealthConnectSync(source, db.healthDao(), db.stepDao(), profiles, { ist }, { istNow })
-        val tenIst = today.atTime(10, 0).atZone(ist).toInstant().toEpochMilli()
-        db.stepDao().addToMinute(tenIst + 15 * 60_000, 60, 30_000)
-        istSync.sync()
-        assertEquals(listOf(HourSteps(tenIst, 60)), source.written)
-        assertEquals(listOf(19_800), source.offsets)
-    }
-
-    @Test
-    fun nothingIsWrittenWithoutWritePermission() = runTest {
-        source.granted = setOf(HealthPermissions.READ_STEPS)
-        db.stepDao().addToMinute(hour(today, 9), 100, 30_000)
-        assertEquals(0, sync.sync()!!.writtenHours)
-        assertTrue(source.written.isEmpty())
     }
 
     @Test

@@ -63,7 +63,7 @@ class HealthCardTest {
 
     @Test
     fun connectedShowsSyncActions() {
-        show(HealthUiState.Connected(canWrite = true, lastSyncMillis = null, syncing = false, failed = false))
+        show(HealthUiState.Connected(lastSyncMillis = null, syncing = false, failed = false))
         rule.onNodeWithText("Connected").assertIsDisplayed()
         rule.onNodeWithText("Sync now").performClick()
         rule.onNodeWithText("Re-import all").performClick()
@@ -73,22 +73,21 @@ class HealthCardTest {
 
     @Test
     fun syncingDisablesActions() {
-        show(HealthUiState.Connected(canWrite = true, lastSyncMillis = 1L, syncing = true, failed = false))
+        show(HealthUiState.Connected(lastSyncMillis = 1L, syncing = true, failed = false))
         rule.onNodeWithText("Syncing...").assertIsDisplayed()
         rule.onNodeWithText("Sync now").assertIsNotEnabled()
     }
 
     @Test
     fun failureIsShown() {
-        show(HealthUiState.Connected(canWrite = true, lastSyncMillis = 1L, syncing = false, failed = true))
+        show(HealthUiState.Connected(lastSyncMillis = 1L, syncing = false, failed = true))
         rule.onNodeWithText("Last sync failed. Try again.").assertIsDisplayed()
     }
 
     @Test
-    fun missingWriteAccessOffersGrant() {
-        show(HealthUiState.Connected(canWrite = false, lastSyncMillis = null, syncing = false, failed = false))
-        rule.onNodeWithText("Grant access").performClick()
-        assertEquals(1, connect)
+    fun connectedStatesItIsReadOnly() {
+        show(HealthUiState.Connected(lastSyncMillis = null, syncing = false, failed = false))
+        rule.onNodeWithText("Step only reads your Health Connect data. It never changes or adds anything there.").assertIsDisplayed()
     }
 
     @Test

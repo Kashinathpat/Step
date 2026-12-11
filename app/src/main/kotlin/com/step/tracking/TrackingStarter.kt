@@ -9,6 +9,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.step.service.StepTrackingService
+import com.step.service.WalkSessionService
 import com.step.service.WatchdogWorker
 import java.util.concurrent.TimeUnit
 
@@ -26,6 +27,13 @@ object TrackingStarter {
             // Background start was refused; the watchdog still records steps from the hardware counter.
         }
         scheduleWatchdog(context)
+    }
+
+    fun hasLocationPermission(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    fun startWalkService(context: Context) {
+        ContextCompat.startForegroundService(context, Intent(context, WalkSessionService::class.java))
     }
 
     fun scheduleWatchdog(context: Context) {

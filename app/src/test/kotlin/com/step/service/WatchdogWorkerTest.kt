@@ -11,6 +11,7 @@ import com.step.AppContainer
 import com.step.StepApp
 import com.step.data.StepDatabase
 import com.step.data.StepRepository
+import com.step.data.WalkRepository
 import com.step.data.inMemoryDb
 import com.step.data.tempProfileRepository
 import com.step.domain.CounterReading
@@ -18,6 +19,10 @@ import com.step.healthconnect.FakeHealthDataSource
 import com.step.healthconnect.HealthConnectSync
 import com.step.tracking.FakeStepSensorSource
 import com.step.tracking.TrackingController
+import com.step.walk.FakeLocationSource
+import com.step.walk.WalkRecorder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -50,8 +55,10 @@ class WatchdogWorkerTest {
         val profiles = tempProfileRepository(folder.root)
         steps = StepRepository(db.stepDao(), db.healthDao(), profiles)
         source = FakeStepSensorSource()
-        healthSync = HealthConnectSync(health, db.healthDao(), db.stepDao(), profiles)
-        app.container = AppContainer(profiles, steps, source, TrackingController(source, steps), healthSync)
+        healthSync = HealthConnectSync(health, db.healthDao(), profiles)
+        val walks = WalkRepository(db.walkDao())
+        val recorder = WalkRecorder(FakeLocationSource(), source, walks, profiles, CoroutineScope(Dispatchers.Default))
+        app.container = AppContainer(profiles, steps, source, TrackingController(source, steps), healthSync, walks, recorder)
     }
 
     @After

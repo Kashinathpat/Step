@@ -13,19 +13,36 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `walk_session` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`startMillis` INTEGER NOT NULL, `endMillis` INTEGER NOT NULL, `distanceMeters` REAL NOT NULL, " +
+                "`steps` INTEGER NOT NULL, `movingMillis` INTEGER NOT NULL, `calibratedTo` REAL)"
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `walk_point` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`sessionId` INTEGER NOT NULL, `timeMillis` INTEGER NOT NULL, `distanceMeters` REAL NOT NULL, " +
+                "`latitude` REAL NOT NULL, `longitude` REAL NOT NULL)"
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_walk_point_sessionId` ON `walk_point` (`sessionId`)")
+    }
+}
+
 @Database(
-    entities = [MinuteBucketEntity::class, DailyOffsetEntity::class, CounterStateEntity::class, HcHourEntity::class],
-    version = 2,
+    entities = [MinuteBucketEntity::class, DailyOffsetEntity::class, CounterStateEntity::class, HcHourEntity::class, WalkSessionEntity::class, WalkPointEntity::class],
+    version = 3,
     exportSchema = true,
 )
 abstract class StepDatabase : RoomDatabase() {
     abstract fun stepDao(): StepDao
     abstract fun healthDao(): HealthDao
+    abstract fun walkDao(): WalkDao
 
     companion object {
         fun create(context: Context): StepDatabase =
             Room.databaseBuilder(context, StepDatabase::class.java, "step.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

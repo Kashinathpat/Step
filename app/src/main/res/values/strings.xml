@@ -5,4 +5,8 @@
     <string name="notification_title">%1$s steps</string>
     <string name="notification_text">%1$s km  |  %2$s kcal</string>
     <string name="notification_waiting">Counting your steps</string>
+    <string name="channel_walk">GPS walk</string>
+    <string name="walk_waiting">Waiting for GPS</string>
+    <string name="walk_title">%1$s km</string>
+    <string name="walk_text">%1$s  |  %2$s /km</string>
 </resources>
