@@ -169,7 +169,7 @@ private fun ChartCard(state: HistoryState, onOpenDay: (LocalDate) -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        day.date.format(DateTimeFormatter.ofPattern("EEE, d MMM", Locale.getDefault())),
+                        dayLabel(day.date),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -192,6 +192,9 @@ private fun ChartCard(state: HistoryState, onOpenDay: (LocalDate) -> Unit) {
         )
     }
 }
+
+fun dayLabel(date: LocalDate, locale: Locale = Locale.getDefault()): String =
+    date.format(DateTimeFormatter.ofPattern("EEE, d MMM", locale))
 
 fun chartLabels(state: HistoryState, locale: Locale = Locale.getDefault()): List<String> =
     state.days.map { day ->

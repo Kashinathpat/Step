@@ -16,6 +16,9 @@ import com.step.walk.FakeLocationSource
 import com.step.walk.WalkRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -65,7 +68,7 @@ class WalkViewModelTest {
 
     @After
     fun tearDown() {
-        viewModel.viewModelScope.cancel()
+        runBlocking { viewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
         recorderScope.cancel()
         db.close()
         Dispatchers.resetMain()
@@ -125,7 +128,7 @@ class WalkViewModelTest {
         assertEquals(714_000.0, state.splits.first().durationMillis.toDouble(), 15_000.0)
         assertTrue(state.speed.isNotEmpty())
         assertEquals(5.04, state.speed.first().speedKmh, 0.1)
-        detail.viewModelScope.cancel()
+        detail.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
     }
 
     @Test
@@ -133,7 +136,7 @@ class WalkViewModelTest {
         val detail = WalkDetailViewModel(999, walks)
         val state = withContext(Dispatchers.Default) { withTimeout(5_000) { detail.state.first { !it.loading } } }
         assertNull(state.session)
-        detail.viewModelScope.cancel()
+        detail.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
     }
 
     @Test
@@ -144,6 +147,6 @@ class WalkViewModelTest {
         detail.delete { done = true }
         withContext(Dispatchers.Default) { withTimeout(5_000) { while (!done) delay(10) } }
         assertNull(walks.session(id))
-        detail.viewModelScope.cancel()
+        detail.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
     }
 }

@@ -72,7 +72,7 @@ class HealthConnectSync(
     }
 
     private companion object {
-        const val MAX_HISTORY_DAYS = 365L
+        const val MAX_HISTORY_DAYS = 3650L
         const val FREE_HISTORY_DAYS = 30L
         const val RESYNC_DAYS = 3L
         const val CHUNK_DAYS = 30L

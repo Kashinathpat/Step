@@ -63,12 +63,13 @@ class MiuiStepSyncTest {
     }
 
     @Test
-    fun firstSyncImportsHistoryFromFourHundredDaysBack() = runTest {
+    fun firstSyncImportsTheWholeHistory() = runTest {
+        source.intervals += interval(today.minusDays(1100), 8, 700)
         source.intervals += interval(today.minusDays(60), 8, 900)
         source.intervals += interval(today, 9, 400)
-        assertEquals(2, sync.sync())
-        assertEquals(today.minusDays(400).atStartOfDay(zone).toInstant().toEpochMilli(), source.reads.single())
-        assertEquals(mapOf(at(today.minusDays(60), 8) to 900, at(today, 9) to 400), stored())
+        assertEquals(3, sync.sync())
+        assertEquals(LocalDate.of(2010, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli(), source.reads.single())
+        assertEquals(mapOf(at(today.minusDays(1100), 8) to 700, at(today.minusDays(60), 8) to 900, at(today, 9) to 400), stored())
         assertEquals(now, profiles.lastMiuiSync.first())
     }
 
@@ -87,7 +88,7 @@ class MiuiStepSyncTest {
         sync.sync()
         source.reads.clear()
         sync.sync(full = true)
-        assertEquals(today.minusDays(400).atStartOfDay(zone).toInstant().toEpochMilli(), source.reads.single())
+        assertEquals(LocalDate.of(2010, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli(), source.reads.single())
     }
 
     @Test

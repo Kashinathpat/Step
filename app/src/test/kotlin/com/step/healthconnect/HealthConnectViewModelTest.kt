@@ -8,7 +8,9 @@ import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
 import com.step.data.tempProfileRepository
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -49,7 +51,7 @@ class HealthConnectViewModelTest {
 
     @After
     fun tearDown() {
-        viewModel.viewModelScope.cancel()
+        runBlocking { viewModel.viewModelScope.coroutineContext[Job]?.cancelAndJoin() }
         db.close()
         Dispatchers.resetMain()
     }
@@ -104,7 +106,7 @@ class HealthConnectViewModelTest {
         awaitState { it is HealthUiState.Connected && it.lastSyncMillis != null }
         source.reads.clear()
         viewModel.syncNow(full = true)
-        withContext(Dispatchers.Default) { withTimeout(5_000) { while (source.reads.size < 12) kotlinx.coroutines.delay(10) } }
-        assertTrue(java.time.Duration.between(source.reads.first().first, source.reads.last().second).toDays() > 300)
+        withContext(Dispatchers.Default) { withTimeout(5_000) { while (source.reads.size < 120) kotlinx.coroutines.delay(10) } }
+        assertTrue(java.time.Duration.between(source.reads.first().first, source.reads.last().second).toDays() > 3000)
     }
 }

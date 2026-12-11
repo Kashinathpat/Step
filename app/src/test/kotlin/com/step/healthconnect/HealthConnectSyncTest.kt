@@ -73,16 +73,16 @@ class HealthConnectSyncTest {
     }
 
     @Test
-    fun firstSyncImportsAYearInChunksUpToTheNextHour() = runTest {
-        source.stepsByHour[hour(today.minusDays(200), 8)] = 900
+    fun firstSyncImportsTenYearsInChunksUpToTheNextHour() = runTest {
+        source.stepsByHour[hour(today.minusDays(1100), 8)] = 900
         source.stepsByHour[hour(today, 9)] = 400
         source.stepsByHour[hour(today, 10)] = 0
         val report = sync.sync()!!
         assertEquals(2, report.importedHours)
-        assertEquals(today.minusDays(365).atStartOfDay(zone).toInstant(), source.reads.first().first)
+        assertEquals(today.minusDays(3650).atStartOfDay(zone).toInstant(), source.reads.first().first)
         assertEquals(hour(today, 13), source.reads.last().second.toEpochMilli())
         assertTrue(source.reads.all { java.time.Duration.between(it.first, it.second).toDays() <= 30 })
-        assertEquals(mapOf(hour(today.minusDays(200), 8) to 900, hour(today, 9) to 400), storedHours())
+        assertEquals(mapOf(hour(today.minusDays(1100), 8) to 900, hour(today, 9) to 400), storedHours())
         assertEquals(now, profiles.lastHealthSync.first())
     }
 
@@ -109,7 +109,7 @@ class HealthConnectSyncTest {
         sync.sync()
         source.reads.clear()
         sync.sync(full = true)
-        assertEquals(today.minusDays(365).atStartOfDay(zone).toInstant(), source.reads.first().first)
+        assertEquals(today.minusDays(3650).atStartOfDay(zone).toInstant(), source.reads.first().first)
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.step.data.MiuiHourEntity
 import com.step.data.ProfileRepository
 import com.step.domain.IntervalHours
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 class MiuiStepSync(
@@ -20,7 +21,7 @@ class MiuiStepSync(
         if (source.availability() != MiuiAvailability.READY) return null
         val z = zone()
         val today = Instant.ofEpochMilli(nowMillis()).atZone(z).toLocalDate()
-        val earliest = today.minusDays(MAX_HISTORY_DAYS)
+        val earliest = ALL_HISTORY_START
         val latest = dao.latestHour()
         val startDay = if (full || latest == null) {
             earliest
@@ -38,7 +39,7 @@ class MiuiStepSync(
     }
 
     private companion object {
-        const val MAX_HISTORY_DAYS = 400L
+        val ALL_HISTORY_START: LocalDate = LocalDate.of(2010, 1, 1)
         const val RESYNC_DAYS = 3L
     }
 }
