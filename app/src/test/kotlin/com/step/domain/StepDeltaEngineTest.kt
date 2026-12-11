@@ -40,9 +40,17 @@ class StepDeltaEngineTest {
 
     @Test
     fun spreadsAcrossMinutesProportionally() {
-        val r = StepDeltaEngine.process(reading(0, t0 + 30_000), reading(90, t0 + 120_000))
+        val r = StepDeltaEngine.process(reading(0, t0 + 30_000), reading(160, t0 + 120_000))
         assertEquals(listOf(t0, t0 + 60_000), r.allocations.map { it.minuteStart })
-        assertEquals(listOf(30, 60), r.allocations.map { it.steps })
+        assertEquals(listOf(53, 107), r.allocations.map { it.steps })
+    }
+
+    @Test
+    fun fewStepsAfterLongIdleLandAtTheEndOfTheWindow() {
+        val r = StepDeltaEngine.process(reading(0, t0), reading(3, t0 + 2 * 3_600_000))
+        assertEquals(listOf(t0 + 2 * 3_600_000 - 60_000), r.allocations.map { it.minuteStart })
+        assertEquals(3, r.steps)
+        assertEquals(1_714, r.allocations.single().activeMillis)
     }
 
     @Test

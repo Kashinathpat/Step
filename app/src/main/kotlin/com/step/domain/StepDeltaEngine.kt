@@ -53,7 +53,7 @@ object StepDeltaEngine {
         } else {
             min(windowMillis, (delta * 60_000.0 / ASSUMED_CADENCE).toLong())
         }
-        return DeltaResult(reading, allocate(windowStart, windowEnd, delta.toInt(), activeMillis))
+        return DeltaResult(reading, allocate(windowEnd - activeMillis, windowEnd, delta.toInt(), activeMillis))
     }
 
     fun allocate(start: Long, end: Long, steps: Int, activeMillis: Long): List<MinuteAllocation> {

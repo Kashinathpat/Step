@@ -42,7 +42,7 @@ class StepRepositoryTest {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
         profiles = tempProfileRepository(folder.root)
         profiles.save(Profile(heightCm = 180f, weightKg = 70f, sex = Sex.MALE))
-        repo = StepRepository(db.stepDao(), profiles) { zone }
+        repo = StepRepository(db.stepDao(), profiles, zone = { zone })
     }
 
     @After
