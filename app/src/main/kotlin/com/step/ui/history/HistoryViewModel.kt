@@ -32,6 +32,7 @@ data class HistoryState(
     val goal: Int = 8000,
     val summary: HistorySummary? = null,
     val canGoNext: Boolean = false,
+    val firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,6 +57,7 @@ class HistoryViewModel(
                     goal = profile.dailyGoal,
                     summary = HistoryPeriods.summarize(days, profile.dailyGoal, today),
                     canGoNext = o > 0,
+                    firstDayOfWeek = firstDayOfWeek,
                 )
             }
         }
@@ -72,7 +74,7 @@ class HistoryViewModel(
 
     private fun initialState(): HistoryState {
         val today = steps.today()
-        return HistoryState(range = HistoryPeriods.range(Period.WEEK, 0, today, firstDayOfWeek), today = today)
+        return HistoryState(range = HistoryPeriods.range(Period.WEEK, 0, today, firstDayOfWeek), today = today, firstDayOfWeek = firstDayOfWeek)
     }
 }
 

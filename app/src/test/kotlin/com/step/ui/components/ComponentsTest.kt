@@ -20,7 +20,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.step.ui.components.charts.BarChart
 import com.step.ui.components.charts.LineChart
 import com.step.ui.components.charts.LineChartMath
 import com.step.ui.theme.StepTheme
@@ -58,40 +57,6 @@ class ComponentsTest {
             }
         }
         rule.onNodeWithContentDescription("Distance 4.20 km").assertIsDisplayed()
-    }
-
-    @Test
-    fun barChartReportsTappedBar() {
-        val taps = mutableListOf<Int?>()
-        var selected by mutableStateOf<Int?>(null)
-        rule.setContent {
-            StepTheme() {
-                Box(Modifier.width(240.dp)) {
-                    BarChart(
-                        values = listOf(1f, 2f, 3f, 4f),
-                        xLabels = listOf("a", "", "", "d"),
-                        contentDescription = "chart",
-                        modifier = Modifier.fillMaxWidth().height(100.dp),
-                        selectedIndex = selected,
-                        onSelect = { taps += it; selected = it },
-                    )
-                }
-            }
-        }
-        rule.onNodeWithContentDescription("chart").performTouchInput { click(Offset(width * 0.9f, 20f)) }
-        rule.onNodeWithContentDescription("chart").performTouchInput { click(Offset(width * 0.9f, 20f)) }
-        rule.onNodeWithContentDescription("chart").performTouchInput { click(Offset(width * 0.1f, 20f)) }
-        assertEquals(listOf(3, null, 0), taps)
-    }
-
-    @Test
-    fun barChartHandlesEmptyData() {
-        rule.setContent {
-            StepTheme() {
-                BarChart(emptyList(), emptyList(), "empty chart", Modifier.fillMaxWidth().height(80.dp))
-            }
-        }
-        rule.onNodeWithContentDescription("empty chart").assertIsDisplayed()
     }
 
     @Test

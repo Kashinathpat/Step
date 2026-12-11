@@ -80,4 +80,13 @@ class GoalProgressTest {
             assertTrue(g.overflowLevel in 0f..1f)
         }
     }
+
+    @Test
+    fun dayBadgeDescribesTheOutcome() {
+        assertEquals("Goal Met", p(10_000).dayBadge())
+        assertEquals("Overflow +1,200", p(11_200).dayBadge())
+        assertEquals("73% of goal", p(7_300).dayBadge())
+        assertEquals("0% of goal", p(0).dayBadge())
+        assertEquals("99% of goal", p(9_999).dayBadge())
+    }
 }

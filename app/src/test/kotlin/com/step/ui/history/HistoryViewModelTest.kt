@@ -77,6 +77,7 @@ class HistoryViewModelTest {
     @Test
     fun startsOnCurrentWeek() = runTest {
         val state = awaitState { it.days.size == 7 }
+        assertEquals(DayOfWeek.MONDAY, state.firstDayOfWeek)
         assertEquals(LocalDate.of(2026, 3, 9), state.range.start)
         assertEquals(Period.WEEK, state.period)
         assertFalse(state.canGoNext)
@@ -89,6 +90,7 @@ class HistoryViewModelTest {
         profiles.save(Profile(dailyGoal = 8_000))
         val state = awaitState { it.summary?.totalSteps == 16_000 && it.goal == 8_000 }
         assertEquals(1, state.summary?.goalDays)
+        assertEquals(2, state.summary?.countedDays)
         assertEquals(today.minusDays(1), state.summary?.bestDay?.date)
     }
 

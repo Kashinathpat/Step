@@ -23,6 +23,12 @@ data class GoalProgress(val steps: Int, val goal: Int) {
         return if (reached) "Lap $lap · ${Math.round(percent)}%" else String.format(locale, "%.1f%%", percent)
     }
 
+    fun dayBadge(): String = when {
+        !reached -> "${(ratio * 100).toInt()}% of goal"
+        stepsOver > 0 -> "Overflow +${Formatters.steps(stepsOver)}"
+        else -> "Goal Met"
+    }
+
     fun overGoalText(locale: Locale = Locale.getDefault()): String = "+${Formatters.steps(stepsOver, locale)} over goal"
 
     fun hint(locale: Locale = Locale.getDefault()): String {
