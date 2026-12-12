@@ -1,11 +1,5 @@
 package com.step.ui.today
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,23 +14,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -49,7 +36,6 @@ import com.step.domain.Formatters
 import com.step.ui.components.HourlyCard
 import com.step.ui.components.MorphCard
 import com.step.ui.components.SplitsCard
-import com.step.ui.components.rememberTick
 import java.time.LocalDate
 
 @Composable
@@ -63,8 +49,6 @@ fun TodayContent(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    var hintVisible by rememberSaveable { mutableStateOf(false) }
-    var lens by rememberSaveable { mutableStateOf<Lens?>(null) }
     LazyColumn(
         modifier = modifier,
         contentPadding = contentPadding,
@@ -80,16 +64,11 @@ fun TodayContent(
                 steps = state.stats.steps,
                 goal = state.goal,
                 date = date,
-                hintVisible = hintVisible,
-                onToggleHint = { hintVisible = !hintVisible },
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
         item {
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                BentoGrid(state.stats, lens) { picked -> lens = if (lens == picked) null else picked }
-                LensDrawer(lens, state) { lens = null }
-            }
+            BentoGrid(state.stats, Modifier.padding(horizontal = 16.dp))
         }
         item { HourlyCard(state.hourly, nowHour) }
         item { SplitsCard(state.stats.splits) }
@@ -97,27 +76,27 @@ fun TodayContent(
 }
 
 @Composable
-private fun BentoGrid(stats: DayStats, lens: Lens?, onLens: (Lens) -> Unit) {
+private fun BentoGrid(stats: DayStats, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BentoTile(
                 "Distance", Formatters.kilometers(stats.distanceMeters), "km", Icons.Filled.DirectionsWalk,
-                scheme.primaryContainer, scheme.onPrimaryContainer, lens == Lens.DISTANCE, { onLens(Lens.DISTANCE) }, Modifier.weight(1f),
+                scheme.primaryContainer, scheme.onPrimaryContainer, Modifier.weight(1f),
             )
             BentoTile(
                 "Active calories", stats.activeKcal.toInt().toString(), "kcal", Icons.Filled.LocalFireDepartment,
-                scheme.tertiaryContainer, scheme.onTertiaryContainer, lens == Lens.CALORIES, { onLens(Lens.CALORIES) }, Modifier.weight(1f),
+                scheme.tertiaryContainer, scheme.onTertiaryContainer, Modifier.weight(1f),
             )
         }
         Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BentoTile(
                 "Active time", Formatters.duration(stats.activeMillis), "", Icons.Filled.Timer,
-                scheme.secondaryContainer, scheme.onSecondaryContainer, lens == Lens.ACTIVE, { onLens(Lens.ACTIVE) }, Modifier.weight(1f),
+                scheme.secondaryContainer, scheme.onSecondaryContainer, Modifier.weight(1f),
             )
             BentoTile(
                 "Avg pace", Formatters.pace(stats.paceMillisPerKm), "/km", Icons.Filled.Speed,
-                scheme.surfaceContainer, scheme.onSurface, lens == Lens.PACE, { onLens(Lens.PACE) }, Modifier.weight(1f),
+                scheme.surfaceContainer, scheme.onSurface, Modifier.weight(1f),
             )
         }
     }
@@ -131,16 +110,9 @@ private fun BentoTile(
     icon: ImageVector,
     chipContainer: Color,
     chipContent: Color,
-    selected: Boolean,
-    onClick: () -> Unit,
     modifier: Modifier,
 ) {
-    val tick = rememberTick()
-    MorphCard(
-        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = "$label $value $unit".trim() },
-        onClick = { tick(); onClick() },
-        selected = selected,
-    ) {
+    MorphCard(modifier = modifier.semantics(mergeDescendants = true) { contentDescription = "$label $value $unit".trim() }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Box(
@@ -154,34 +126,6 @@ private fun BentoTile(
             Text(value, style = MaterialTheme.typography.headlineMedium)
             if (unit.isNotEmpty()) {
                 Text(unit, Modifier.padding(bottom = 3.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-@Composable
-private fun LensDrawer(lens: Lens?, state: TodayState, onClose: () -> Unit) {
-    var last by remember { mutableStateOf(Lens.DISTANCE) }
-    if (lens != null) last = lens
-    val scheme = MaterialTheme.colorScheme
-    AnimatedVisibility(
-        visible = lens != null,
-        enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(),
-        exit = shrinkVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeOut(),
-    ) {
-        val copy = Insights.lens(last, state)
-        Surface(
-            Modifier.padding(top = 10.dp).fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            color = scheme.surfaceContainerLowest,
-            border = BorderStroke(1.5.dp, scheme.primary),
-        ) {
-            Row(Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(copy.title, style = MaterialTheme.typography.labelLarge, color = scheme.primary)
-                    Text(copy.body, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
-                }
-                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, contentDescription = "Close insight", modifier = Modifier.size(18.dp)) }
             }
         }
     }

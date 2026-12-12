@@ -3,7 +3,6 @@ package com.step.ui.today
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -13,8 +12,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +45,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -72,8 +68,6 @@ fun LiquidHero(
     steps: Int,
     goal: Int,
     date: LocalDate,
-    hintVisible: Boolean,
-    onToggleHint: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val progress = GoalProgress(steps, goal)
@@ -125,19 +119,9 @@ fun LiquidHero(
         List(BUBBLE_COUNT) { Bubble(random.nextFloat(), random.nextFloat(), 2f + random.nextFloat() * 3.5f, 0.012f + random.nextFloat() * 0.018f) }
     }
 
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val radius by animateDpAsState(if (pressed) 24.dp else 32.dp, motion.fastSpatialSpec(), label = "radius")
-    val scale by animateFloatAsState(if (pressed) 0.98f else 1f, motion.fastSpatialSpec(), label = "scale")
-
     Surface(
-        onClick = {
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-            onToggleHint()
-        },
-        interactionSource = interaction,
-        modifier = modifier.fillMaxWidth().height(248.dp).graphicsLayer { scaleX = scale; scaleY = scale },
-        shape = RoundedCornerShape(radius),
+        modifier = modifier.fillMaxWidth().height(248.dp),
+        shape = RoundedCornerShape(32.dp),
         color = scheme.card,
         border = BorderStroke(1.dp, scheme.outlineVariant),
     ) {
@@ -206,9 +190,7 @@ fun LiquidHero(
                         }
                     }
                     Box(Modifier.weight(1f))
-                    AnimatedVisibility(hintVisible, enter = fadeIn() + scaleIn(initialScale = 0.9f), exit = fadeOut()) {
-                        Chip(progress.hint(), scheme.onSurface, colors.glass, bold = true)
-                    }
+                    Chip(progress.hint(), scheme.onSurface, colors.glass, bold = true)
                 }
             }
         }

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -21,6 +20,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.domain.Split
+import com.step.ui.components.charts.ChartGutter
 import com.step.ui.theme.StepTheme
 import com.step.ui.today.LiquidHero
 import org.junit.Assert.assertEquals
@@ -63,15 +63,9 @@ class EqualizerMathTest {
     }
 
     @Test
-    fun theValuePillStaysInsideTheCard() {
-        assertEquals(-0.76f, EqualizerMath.pillBias(0, 24), 1e-5f)
-        assertEquals(0.76f, EqualizerMath.pillBias(23, 24), 1e-5f)
-        assertEquals(0f, EqualizerMath.pillBias(11, 24) + EqualizerMath.pillBias(12, 24), 1e-5f)
-    }
-
-    @Test
     fun calloutFormatsHourAndSteps() {
-        assertEquals("07:00 \u00B7 1,234 steps", EqualizerMath.callout(7, 1_234))
+        assertEquals("07:00 - 08:00 \u00B7 1,234 steps", EqualizerMath.callout(7, 1_234))
+        assertEquals("23:00 - 24:00 \u00B7 5 steps", EqualizerMath.callout(23, 5))
     }
 }
 
@@ -121,8 +115,8 @@ class TodayWidgetsTest {
             StepTheme { Box(Modifier.width(300.dp)) { HourlyEqualizer(List(24) { 100 }, 0, { picks += it }, Modifier.fillMaxWidth()) } }
         }
         rule.onNodeWithContentDescription("Hourly steps chart, 2,400 steps in total").performTouchInput {
-            click(Offset(width * (5.5f / 24f), height * 0.7f))
-            click(Offset(width * (20.5f / 24f), height * 0.7f))
+            click(Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (5.5f / 24f)), height * 0.7f))
+            click(Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (20.5f / 24f)), height * 0.7f))
         }
         assertEquals(listOf(5, 20), picks)
     }
@@ -134,7 +128,7 @@ class TodayWidgetsTest {
             StepTheme { Box(Modifier.width(300.dp)) { HourlyEqualizer(List(24) { 100 }, 0, { picks += it }, Modifier.fillMaxWidth()) } }
         }
         rule.onNodeWithContentDescription("Hourly steps chart, 2,400 steps in total").performTouchInput {
-            swipe(Offset(width * (2.5f / 24f), height * 0.7f), Offset(width * (9.5f / 24f), height * 0.7f))
+            swipe(Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (2.5f / 24f)), height * 0.7f), Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (9.5f / 24f)), height * 0.7f))
         }
         assertEquals(2, picks.first())
         assertEquals(9, picks.last())
@@ -155,8 +149,8 @@ class TodayWidgetsTest {
         rule.onNodeWithText("static tile").assertIsDisplayed()
     }
 
-    private fun hero(steps: Int, goal: Int = 10_000, onToggle: () -> Unit = {}, hint: Boolean = false) = rule.setContent {
-        StepTheme { LiquidHero(steps, goal, LocalDate.of(2026, 12, 11), hint, onToggle) }
+    private fun hero(steps: Int, goal: Int = 10_000) = rule.setContent {
+        StepTheme { LiquidHero(steps, goal, LocalDate.of(2026, 12, 11)) }
     }
 
     @Test
@@ -169,23 +163,21 @@ class TodayWidgetsTest {
     }
 
     @Test
-    fun heroReportsTaps() {
-        var taps = 0
-        hero(5_000, onToggle = { taps++ })
-        rule.onNodeWithText("Friday, Dec 11").performClick()
-        assertEquals(1, taps)
+    fun heroAlwaysShowsTheHint() {
+        hero(9_220)
+        rule.onNodeWithText("780 left \u00B7 ~8 min walk").assertIsDisplayed()
     }
 
     @Test
-    fun heroHintFollowsTheFlag() {
-        hero(9_220, hint = true)
-        rule.onNodeWithText("780 left \u00B7 ~8 min walk").assertIsDisplayed()
+    fun heroHintTurnsIntoTheNextLapAfterTheGoal() {
+        hero(10_500)
+        rule.onNodeWithText("Goal met \u00B7 9,500 to 2\u00D7").assertIsDisplayed()
     }
 
     @Test
     fun crossingTheGoalSwitchesToLapMode() {
         var steps by mutableIntStateOf(9_990)
-        rule.setContent { StepTheme { LiquidHero(steps, 10_000, LocalDate.of(2026, 12, 11), false, {}) } }
+        rule.setContent { StepTheme { LiquidHero(steps, 10_000, LocalDate.of(2026, 12, 11)) } }
         rule.onNodeWithText("99.9%").assertIsDisplayed()
         steps = 10_040
         rule.waitForIdle()
@@ -197,15 +189,5 @@ class TodayWidgetsTest {
     fun heroSurvivesAZeroGoal() {
         hero(500, goal = 0)
         rule.onNodeWithText("0.0%").assertIsDisplayed()
-    }
-
-    @Test
-    fun hintAppearsWhenToggledFromOutside() {
-        var hint by mutableStateOf(false)
-        rule.setContent { StepTheme { LiquidHero(1_000, 10_000, LocalDate.of(2026, 12, 11), hint, {}) } }
-        rule.onNodeWithText("9,000 left \u00B7 ~90 min walk").assertDoesNotExist()
-        hint = true
-        rule.waitForIdle()
-        rule.onNodeWithText("9,000 left \u00B7 ~90 min walk").assertIsDisplayed()
     }
 }

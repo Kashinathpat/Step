@@ -47,7 +47,6 @@ import com.step.ui.components.HoldButton
 import com.step.ui.components.MorphCard
 import com.step.ui.components.RadarBackground
 import com.step.ui.components.RouteView
-import com.step.ui.components.ScrubChip
 import com.step.ui.components.SectionCard
 import com.step.ui.components.SplitsCard
 import com.step.ui.components.charts.LineChart
@@ -261,7 +260,7 @@ fun SpeedCard(profile: List<SpeedPoint>) {
     var selected by rememberSaveable { mutableIntStateOf(-1) }
     val pick = if (selected in profile.indices) selected else profile.lastIndex
     val point = profile.getOrNull(pick)
-    SectionCard("Speed", trailing = { ScrubChip() }) {
+    SectionCard("Speed", subtitle = "km/h by kilometer") {
         Text(
             if (point == null) "" else "%s km · %.1f km/h".format(Formatters.kilometers(point.distanceMeters), point.speedKmh),
             style = MaterialTheme.typography.labelLarge,

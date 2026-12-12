@@ -1,8 +1,6 @@
 package com.step.ui.components
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -22,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.step.ui.theme.card
@@ -31,10 +28,7 @@ import com.step.ui.theme.card
 fun HourlyCard(hourly: List<Int>, defaultHour: Int?) {
     var selected by rememberSaveable { mutableIntStateOf(-1) }
     val pick = (if (selected >= 0) selected else defaultHour ?: EqualizerMath.peakIndex(hourly) ?: 0).coerceIn(0, hourly.lastIndex)
-    SectionCard(
-        title = "Steps by hour",
-        trailing = { ScrubChip() },
-    ) {
+    SectionCard(title = "Steps by hour") {
         Text(
             EqualizerMath.callout(pick, hourly.getOrElse(pick) { 0 }),
             style = MaterialTheme.typography.labelLarge,
@@ -42,18 +36,7 @@ fun HourlyCard(hourly: List<Int>, defaultHour: Int?) {
             color = MaterialTheme.colorScheme.primary,
         )
         HourlyEqualizer(hourly, pick, onSelect = { selected = it }, modifier = Modifier.fillMaxWidth())
-        HourAxisLabels()
     }
-}
-
-@Composable
-fun ScrubChip() {
-    Text(
-        "Scrub",
-        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 9.dp, vertical = 4.dp),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable

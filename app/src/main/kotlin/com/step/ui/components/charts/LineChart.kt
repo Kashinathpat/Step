@@ -52,15 +52,17 @@ fun LineChart(
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
     val currentOnSelect by rememberUpdatedState(onSelect)
     val count = values.size
+    val axis = ChartAxisMath.axis(max(values.maxOrNull() ?: 0f, 0f))
+    val gutter = rememberYGutter()
 
     Canvas(
         modifier
             .semantics { this.contentDescription = contentDescription }
-            .pointerInput(count) {
+            .pointerInput(count, gutter) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     fun pick(x: Float) {
-                        LineChartMath.nearestIndex(x, size.width.toFloat(), count)?.let(currentOnSelect)
+                        LineChartMath.nearestIndex(x - gutter, size.width - gutter, count)?.let(currentOnSelect)
                     }
                     pick(down.position.x)
                     horizontalDrag(down.id) { change ->
@@ -73,17 +75,16 @@ fun LineChart(
         if (count == 0) return@Canvas
         val labelHeight = measurer.measure("0", labelStyle).size.height + 6.dp.toPx()
         val chartHeight = size.height - labelHeight
-        val top = 6.dp.toPx()
+        val top = 10.dp.toPx()
         val usable = chartHeight - top
-        val maxValue = BarChartMath.niceMax(max(values.max(), 0f))
-        val stepX = if (count > 1) size.width / (count - 1) else 0f
+        val plotWidth = size.width - gutter
+        val stepX = if (count > 1) plotWidth / (count - 1) else 0f
         fun pointAt(i: Int) = Offset(
-            if (count > 1) i * stepX else size.width / 2f,
-            top + usable - (animated[i] / maxValue).coerceIn(0f, 1f) * usable,
+            gutter + if (count > 1) i * stepX else plotWidth / 2f,
+            top + usable - (animated[i] / axis.top).coerceIn(0f, 1f) * usable,
         )
 
-        drawLine(gridColor, Offset(0f, chartHeight), Offset(size.width, chartHeight), strokeWidth = 2.dp.toPx())
-        drawLine(gridColor, Offset(0f, top), Offset(size.width, top), strokeWidth = 1.dp.toPx())
+        drawYAxis(measurer, labelStyle, axis, gutter, top, usable, gridColor)
 
         if (count > 1) {
             val line = Path().apply {
@@ -92,17 +93,17 @@ fun LineChart(
             }
             val area = Path().apply {
                 addPath(line)
-                lineTo(pointAt(count - 1).x, chartHeight)
-                lineTo(pointAt(0).x, chartHeight)
+                lineTo(pointAt(count - 1).x, top + usable)
+                lineTo(pointAt(0).x, top + usable)
                 close()
             }
-            drawPath(area, Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.32f), lineColor.copy(alpha = 0f)), top, chartHeight))
+            drawPath(area, Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.32f), lineColor.copy(alpha = 0f)), top, top + usable))
             drawPath(line, lineColor, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
 
         selectedIndex?.takeIf { it in 0 until count }?.let { i ->
             val p = pointAt(i)
-            drawLine(lineColor.copy(alpha = 0.4f), Offset(p.x, top), Offset(p.x, chartHeight), strokeWidth = 1.5.dp.toPx())
+            drawLine(lineColor.copy(alpha = 0.4f), Offset(p.x, top), Offset(p.x, top + usable), strokeWidth = 1.5.dp.toPx())
             drawCircle(lineColor, 6.dp.toPx(), p)
             drawCircle(Color.White.copy(alpha = 0.9f), 2.5.dp.toPx(), p)
         }
@@ -111,7 +112,7 @@ fun LineChart(
             if (label.isEmpty() || i >= count) return@forEachIndexed
             val layout = measurer.measure(label, labelStyle)
             val x = (pointAt(i).x - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width)
-            drawText(layout, topLeft = Offset(x, chartHeight + 6.dp.toPx()))
+            drawText(layout, topLeft = Offset(x, top + usable + 6.dp.toPx()))
         }
     }
 }

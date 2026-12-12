@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.domain.DayStats
 import com.step.domain.Split
+import com.step.ui.components.charts.ChartGutter
 import com.step.ui.theme.StepTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -91,7 +92,7 @@ class TodayContentTest {
     @Test
     fun hourlyReadoutDefaultsToCurrentHour() {
         show(TodayState(stats, List(24) { if (it == 14) 1234 else 0 }, 8000))
-        rule.onNodeWithText("14:00 \u00B7 1,234 steps").assertIsDisplayed()
+        rule.onNodeWithText("14:00 - 15:00 \u00B7 1,234 steps").assertIsDisplayed()
     }
 
     @Test
@@ -112,14 +113,9 @@ class TodayContentTest {
     private fun stateWithSteps(steps: Int, goal: Int = 8000) = TodayState(stats.copy(steps = steps), List(24) { if (it == 18) 900 else 0 }, goal)
 
     @Test
-    fun tappingTheHeroTogglesTheHint() {
+    fun theHintIsAlwaysVisibleOnTheHero() {
         show(TodayState(stats, List(24) { 0 }, 8000))
-        rule.onNodeWithText("1,457 left \u00B7 ~15 min walk").assertDoesNotExist()
-        rule.onNodeWithText("Tuesday, Mar 10").performClick()
         rule.onNodeWithText("1,457 left \u00B7 ~15 min walk").assertIsDisplayed()
-        rule.onNodeWithText("Tuesday, Mar 10").performClick()
-        rule.waitForIdle()
-        rule.onNodeWithText("1,457 left \u00B7 ~15 min walk").assertDoesNotExist()
     }
 
     @Test
@@ -137,33 +133,19 @@ class TodayContentTest {
     }
 
     @Test
-    fun tappingATileOpensItsInsightAndTappingAgainCloses() {
-        show(TodayState(stats, List(24) { 0 }, 8000, heightCm = 176f, weightKg = 72f))
-        rule.onNodeWithContentDescription("Distance 4.20 km").performClick()
-        rule.onNodeWithText("Stride calibration x1.00").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Distance 4.20 km").performClick()
-        rule.waitForIdle()
-        rule.onNodeWithText("Stride calibration x1.00").assertDoesNotExist()
-    }
-
-    @Test
-    fun switchingTilesChangesTheInsight() {
-        show(TodayState(stats, List(24) { if (it == 14) 900 else 0 }, 8000, heightCm = 176f, weightKg = 72f))
-        rule.onNodeWithContentDescription("Distance 4.20 km").performClick()
-        rule.onNodeWithContentDescription("Active time 50m").performClick()
-        rule.waitForIdle()
-        rule.onNodeWithText("Movement cadence").assertIsDisplayed()
-        rule.onNodeWithText("Stride calibration x1.00").assertDoesNotExist()
-    }
-
-    @Test
-    fun theCloseButtonDismissesTheInsight() {
+    fun tilesShowTheirNumbersAndOpenNothing() {
         show(TodayState(stats, List(24) { 0 }, 8000))
-        rule.onNodeWithContentDescription("Avg pace 11:54 /km").performClick()
-        rule.onNodeWithText("Fastest split: Km 2 \u00B7 09:00").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Close insight").performClick()
+        rule.onNodeWithContentDescription("Distance 4.20 km").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Fastest split: Km 2 \u00B7 09:00").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Distance 4.20 km").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Close insight").assertDoesNotExist()
+        rule.onNodeWithText("Stride calibration x1.00").assertDoesNotExist()
+    }
+
+    @Test
+    fun theHourlyCardHasNoScrubLabel() {
+        show(TodayState(stats, List(24) { 0 }, 8000))
+        rule.onNodeWithText("Scrub").assertDoesNotExist()
     }
 
     @Test
@@ -171,8 +153,8 @@ class TodayContentTest {
         val hourly = List(24) { if (it == 19) 640 else 0 }
         show(TodayState(stats, hourly, 8000))
         rule.onNodeWithContentDescription("Hourly steps chart, 640 steps in total")
-            .performTouchInput { click(Offset(width * (19.5f / 24f), height * 0.6f)) }
-        rule.onNodeWithText("19:00 \u00B7 640 steps").assertIsDisplayed()
+            .performTouchInput { click(Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (19.5f / 24f)), height * 0.6f)) }
+        rule.onNodeWithText("19:00 - 20:00 \u00B7 640 steps").assertIsDisplayed()
     }
 
     @Test
@@ -180,8 +162,8 @@ class TodayContentTest {
         val hourly = List(24) { it * 10 }
         show(TodayState(stats, hourly, 8000))
         rule.onNodeWithContentDescription("Hourly steps chart, 2,760 steps in total")
-            .performTouchInput { swipe(Offset(width * (3.5f / 24f), height * 0.6f), Offset(width * (10.5f / 24f), height * 0.6f)) }
-        rule.onNodeWithText("10:00 \u00B7 100 steps").assertIsDisplayed()
+            .performTouchInput { swipe(Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (3.5f / 24f)), height * 0.6f), Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (10.5f / 24f)), height * 0.6f)) }
+        rule.onNodeWithText("10:00 - 11:00 \u00B7 100 steps").assertIsDisplayed()
     }
 
     @Test

@@ -25,6 +25,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.step.domain.Formatters
 import com.step.ui.components.charts.BarChartMath
+import com.step.ui.components.charts.ChartAxisMath
+import com.step.ui.components.charts.drawYAxis
+import com.step.ui.components.charts.rememberYGutter
 import com.step.ui.theme.card
 import kotlin.math.max
 import kotlin.math.min
@@ -57,7 +60,9 @@ fun DailyBars(
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = scheme.onSurfaceVariant)
     val tagStyle = TextStyle(fontSize = MaterialTheme.typography.labelSmall.fontSize, fontWeight = FontWeight.ExtraBold, color = scheme.tertiary)
     val count = values.size
-    val scaleMax = DailyBarsMath.scaleMax(values, goal)
+    val axis = ChartAxisMath.axis(DailyBarsMath.scaleMax(values, goal))
+    val scaleMax = axis.top
+    val gutter = rememberYGutter()
     val heights = List(count) { i ->
         animateFloatAsState(DailyBarsMath.heightFraction(values[i], scaleMax), motion.defaultSpatialSpec(), label = "day").value
     }
@@ -71,9 +76,9 @@ fun DailyBars(
             .fillMaxWidth()
             .height(190.dp)
             .semantics { this.contentDescription = contentDescription }
-            .pointerInput(count) {
+            .pointerInput(count, gutter) {
                 detectTapGestures { offset ->
-                    BarChartMath.indexAt(offset.x, size.width.toFloat(), count)?.let(currentOnSelect)
+                    BarChartMath.indexAt(offset.x - gutter, size.width - gutter, count)?.let(currentOnSelect)
                 }
             },
     ) {
@@ -81,7 +86,8 @@ fun DailyBars(
         val labelHeight = measurer.measure("0", labelStyle).size.height + 8.dp.toPx()
         val top = 22.dp.toPx()
         val chartHeight = size.height - labelHeight - top
-        val slot = size.width / count
+        drawYAxis(measurer, labelStyle, axis, gutter, top, chartHeight, scheme.outlineVariant)
+        val slot = (size.width - gutter) / count
         val pillarWidth = min(34.dp.toPx(), slot - 6.dp.toPx())
         val goalY = top + chartHeight * (1f - DailyBarsMath.goalPosition(goal, scaleMax))
 
@@ -91,22 +97,22 @@ fun DailyBars(
                 i == selected -> scheme.primary
                 goal > 0 && values[i] >= goal -> scheme.tertiary
                 values[i] > 0 -> scheme.primaryContainer
-                else -> scheme.surfaceContainer
+                else -> scheme.surfaceContainerHighest
             }
-            val left = i * slot + (slot - pillarWidth) / 2
+            val left = gutter + i * slot + (slot - pillarWidth) / 2
             scale(widths[i], 1f, pivot = Offset(left + pillarWidth / 2, top + chartHeight)) {
                 drawRoundRect(color, Offset(left, top + chartHeight - barHeight), Size(pillarWidth, barHeight), CornerRadius(10.dp.toPx()))
             }
             labels.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { label ->
                 val layout = measurer.measure(label, labelStyle)
-                val x = (i * slot + slot / 2 - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width)
+                val x = (gutter + i * slot + slot / 2 - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width)
                 drawText(layout, topLeft = Offset(x, top + chartHeight + 8.dp.toPx()))
             }
         }
 
         drawLine(
             scheme.tertiary,
-            Offset(0f, goalY),
+            Offset(gutter, goalY),
             Offset(size.width, goalY),
             strokeWidth = 1.5.dp.toPx(),
             pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),

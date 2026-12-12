@@ -22,6 +22,7 @@ import com.step.domain.DayTotal
 import com.step.domain.HistoryPeriods
 import com.step.domain.Period
 import com.step.domain.Split
+import com.step.ui.components.charts.ChartGutter
 import com.step.ui.theme.StepTheme
 import com.step.ui.today.TodayState
 import org.junit.Assert.assertEquals
@@ -116,7 +117,7 @@ class HistoryContentTest {
     fun tappingABarSelectsThatDay() {
         show(weekState())
         rule.onNodeWithContentDescription("Daily steps chart, 18,000 steps in this period")
-            .performTouchInput { click(Offset(width * (1.5f / 7f), height * 0.8f)) }
+            .performTouchInput { click(Offset(ChartGutter.toPx() + (width - ChartGutter.toPx()) * (1.5f / 7f), height * 0.8f)) }
         rule.onNodeWithText("Tue, 10 Mar").assertIsDisplayed()
         rule.onNodeWithText("9,000 steps \u00B7 6.75 km").assertIsDisplayed()
         rule.onNodeWithText("Details").performClick()
@@ -275,7 +276,7 @@ class DayDetailContentTest {
         rule.onNodeWithContentDescription("Distance 6.00 km").assertIsDisplayed()
         rule.onNodeWithContentDescription("Calories 200 kcal").assertIsDisplayed()
         rule.onNodeWithContentDescription("Active time 1h 06m").assertIsDisplayed()
-        rule.onNodeWithText("09:00 \u00B7 700 steps").assertIsDisplayed()
+        rule.onNodeWithText("09:00 - 10:00 \u00B7 700 steps").assertIsDisplayed()
         rule.onNodeWithText("Km 1").assertIsDisplayed()
     }
 
