@@ -4,8 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
+import androidx.core.net.toUri
 
 enum class GuidanceAction { BATTERY, AUTOSTART, APP_DETAILS }
 
@@ -68,5 +68,5 @@ object BackgroundSettingsLauncher {
     }
 
     private fun appDetails(context: Context) =
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
 }

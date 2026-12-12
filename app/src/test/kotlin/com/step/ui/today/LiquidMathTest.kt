@@ -9,7 +9,7 @@ import org.junit.Test
 class LiquidMathTest {
     @Test
     fun baselineRisesWithTheFillRatio() {
-        val h = LiquidMath.DESIGN_HEIGHT
+        val h = 496f
         assertEquals(h - 10f, LiquidMath.waveBaseline(0f, h), 1e-4f)
         assertEquals(h - 0.86f * h - 10f, LiquidMath.waveBaseline(1f, h), 1e-4f)
         assertTrue(LiquidMath.waveBaseline(0.8f, h) < LiquidMath.waveBaseline(0.4f, h))

@@ -10,7 +10,7 @@ object RingRenderer {
     const val SIZE_PX = 256
     private const val STROKE_PX = 28f
 
-    fun render(progress: Float, trackColor: Int, progressColor: Int): Bitmap {
+    fun render(progress: Float, overflow: Float, trackColor: Int, progressColor: Int, overflowColor: Int): Bitmap {
         val bitmap = createBitmap(SIZE_PX, SIZE_PX)
         val canvas = Canvas(bitmap)
         val inset = STROKE_PX / 2f
@@ -26,6 +26,11 @@ object RingRenderer {
         if (sweep > 0f) {
             paint.color = progressColor
             canvas.drawArc(bounds, -90f, sweep, false, paint)
+        }
+        val extra = WidgetRing.sweepDegrees(overflow)
+        if (extra > 0f) {
+            paint.color = overflowColor
+            canvas.drawArc(bounds, -90f, extra, false, paint)
         }
         return bitmap
     }

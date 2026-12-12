@@ -3,8 +3,8 @@ package com.step.miui
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.net.Uri
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.step.domain.StepInterval
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,7 +27,7 @@ class AndroidMiuiStepSource(private val context: Context) : MiuiStepSource {
     override suspend fun read(endedAfterMillis: Long): List<StepInterval> = withContext(Dispatchers.IO) {
         val result = mutableListOf<StepInterval>()
         context.contentResolver.query(
-            Uri.parse("content://$AUTHORITY/item"),
+            "content://$AUTHORITY/item".toUri(),
             arrayOf(BEGIN, END, STEPS),
             "$END > ?",
             arrayOf(endedAfterMillis.toString()),

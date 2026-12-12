@@ -10,7 +10,6 @@ import kotlin.random.Random
 
 object LiquidMath {
     const val DESIGN_WIDTH = 720f
-    const val DESIGN_HEIGHT = 496f
     private const val FILL_SPAN = 0.86f
     private const val BOTTOM_MARGIN = 10f
 

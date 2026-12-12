@@ -12,6 +12,15 @@ data class WidgetData(
     val progress: Float
         get() = if (goal <= 0) 0f else (steps.toFloat() / goal).coerceIn(0f, 1f)
 
+    val overflow: Float
+        get() = if (goal <= 0) 0f else (steps.toFloat() / goal - 1f).coerceIn(0f, 1f)
+
+    val percent: Int
+        get() = if (goal <= 0) 0 else (steps * 100L / goal).toInt()
+
+    val reached: Boolean
+        get() = goal > 0 && steps >= goal
+
     companion object {
         val EMPTY = WidgetData(0, 8000, 0.0, 0.0)
 
