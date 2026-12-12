@@ -7,7 +7,11 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.domain.Accent
 import com.step.domain.Appearance
@@ -15,6 +19,7 @@ import com.step.domain.CalibrationInfo
 import com.step.domain.Confidence
 import com.step.domain.MotionMode
 import com.step.domain.Profile
+import com.step.domain.Sex
 import com.step.domain.ThemeMode
 import com.step.healthconnect.HealthUiState
 import com.step.miui.MiuiUiState
@@ -46,6 +51,7 @@ class HealthCardTest {
     private var calibration = CalibrationInfo.NONE
     private var profile = Profile()
     private val opened = mutableListOf<GuidanceAction>()
+    private val profileChanges = mutableListOf<Profile>()
 
     private fun show(state: HealthUiState) = rule.setContent {
         StepTheme() {
@@ -54,7 +60,7 @@ class HealthCardTest {
                 onAppearanceChange = { appearanceChanges += it },
                 wallpaperAvailable = wallpaper,
                 profile = profile,
-                onChange = {},
+                onChange = { profileChanges += it },
                 calibration = calibration,
                 onResetCalibration = { resets++ },
                 health = state,
@@ -179,7 +185,7 @@ class HealthCardTest {
     fun uncalibratedStrideExplainsHowToCalibrate() {
         show(HealthUiState.Loading)
         rule.onNodeWithText("Calibration x1.00 - Not calibrated yet").assertIsDisplayed()
-        rule.onNodeWithText("Reset calibration").assertIsNotEnabled()
+        rule.onNodeWithText("Reset").assertIsNotEnabled()
     }
 
     @Test
@@ -187,7 +193,7 @@ class HealthCardTest {
         profile = Profile(strideCalibration = 1.08f, strideSlope = 0.002f)
         calibration = CalibrationInfo(3, 95, 110, Confidence.MEDIUM)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Reset calibration").performClick()
+        rule.onNodeWithText("Reset").performClick()
         assertEquals(1, resets)
     }
 
@@ -195,7 +201,7 @@ class HealthCardTest {
     fun resetIsOfferedWhenOnlyWalksExist() {
         calibration = CalibrationInfo(1, 100, 100, Confidence.LOW)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Reset calibration").assertIsEnabled()
+        rule.onNodeWithText("Reset").assertIsEnabled()
     }
 
     @Test
@@ -241,7 +247,85 @@ class HealthCardTest {
     fun currentAccentIsNamed() {
         appearance = Appearance(accent = Accent.TERRACOTTA)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Accent: Terracotta").assertIsDisplayed()
+        rule.onNodeWithText("Terracotta").assertIsDisplayed()
+    }
+
+    @Test
+    fun themeCaptionFollowsTheSystem() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Following system (light)").assertIsDisplayed()
+    }
+
+    @Test
+    fun explicitThemeHasNoFollowingCaption() {
+        appearance = Appearance(theme = ThemeMode.DARK)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Following system (light)").assertDoesNotExist()
+    }
+
+    @Test
+    fun motionCaptionDescribesTheScheme() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Springy and bouncy").assertIsDisplayed()
+    }
+
+    @Test
+    fun strideShowsTheCurrentLength() {
+        profile = Profile(heightCm = 170f, strideCalibration = 1f)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("cm walking stride").assertIsDisplayed()
+    }
+
+    @Test
+    fun confidenceBarsDescribeTheLevel() {
+        calibration = CalibrationInfo(5, 95, 115, Confidence.HIGH)
+        show(HealthUiState.Loading)
+        rule.onNodeWithContentDescription("Confidence 3 of 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun customStrideIsHiddenUntilAdvancedIsOpened() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Custom stride (cm, optional)").assertDoesNotExist()
+        rule.onNodeWithText("Advanced").performClick()
+        rule.onNodeWithText("Custom stride (cm, optional)").assertIsDisplayed()
+    }
+
+    @Test
+    fun advancedStartsOpenWhenACustomStrideIsSet() {
+        profile = Profile(manualStrideCm = 78f)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Custom stride (cm, optional)").assertIsDisplayed()
+        rule.onNodeWithText("Reset").assertDoesNotExist()
+    }
+
+    @Test
+    fun customStrideInputIsReportedWhenValid() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Advanced").performClick()
+        rule.onNodeWithText("Custom stride (cm, optional)").performTextInput("80")
+        assertEquals(80f, profileChanges.last().manualStrideCm)
+        rule.onNodeWithText("Custom stride (cm, optional)").performTextClearance()
+        assertEquals(null, profileChanges.last().manualStrideCm)
+    }
+
+    @Test
+    fun goalHeightWeightAndSexAreReported() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithContentDescription("Increase Height (cm)").performClick()
+        assertEquals(Profile().heightCm + 1f, profileChanges.last().heightCm)
+        rule.onNodeWithContentDescription("Decrease Weight (kg)").performClick()
+        assertEquals(Profile().weightKg - 1f, profileChanges.last().weightKg)
+        rule.onNodeWithText("Female").performClick()
+        assertEquals(Sex.FEMALE, profileChanges.last().sex)
+        rule.onNodeWithContentDescription("Daily goal").performSemanticsAction(SemanticsActions.SetProgress) { it(12_000f) }
+        assertEquals(12_000, profileChanges.last().dailyGoal)
+    }
+
+    @Test
+    fun healthConnectIsLabelledReadOnly() {
+        show(HealthUiState.NotConnected)
+        rule.onNodeWithText("Read-only").assertIsDisplayed()
     }
 
     @Test

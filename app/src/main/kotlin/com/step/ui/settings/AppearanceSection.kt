@@ -1,6 +1,7 @@
 package com.step.ui.settings
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,9 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -30,6 +28,7 @@ import com.step.domain.Accent
 import com.step.domain.Appearance
 import com.step.domain.MotionMode
 import com.step.domain.ThemeMode
+import com.step.ui.components.SlidingSegmented
 import com.step.ui.components.rememberTick
 
 private val swatches = mapOf(
@@ -47,44 +46,54 @@ fun AppearanceSection(
     onChange: (Appearance) -> Unit,
     wallpaperAvailable: Boolean,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Theme", style = MaterialTheme.typography.labelLarge)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            ThemeMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = appearance.theme == mode,
-                    onClick = { onChange(appearance.copy(theme = mode)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                ) { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
+    val systemDark = isSystemInDarkTheme()
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LabelRow(
+                "Theme",
+                if (appearance.theme == ThemeMode.SYSTEM) "Following system (${if (systemDark) "dark" else "light"})" else "",
+            )
+            SlidingSegmented(
+                options = listOf("System", "Light", "Dark"),
+                selected = ThemeMode.entries.indexOf(appearance.theme),
+                onSelect = { onChange(appearance.copy(theme = ThemeMode.entries[it])) },
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LabelRow("Accent", accentName(appearance.accent))
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Accent.entries.filter { it != Accent.WALLPAPER }.forEach { accent ->
+                    val (name, color) = swatches.getValue(accent)
+                    Swatch(name, SolidColor(color), appearance.accent == accent) {
+                        onChange(appearance.copy(accent = accent))
+                    }
+                }
+                if (wallpaperAvailable) {
+                    val sweep = Brush.sweepGradient(listOf(Color(0xFFE8604C), Color(0xFFF2C14E), Color(0xFF4AB876), Color(0xFF3E7BE0), Color(0xFFE8604C)))
+                    Swatch("Wallpaper", sweep, appearance.accent == Accent.WALLPAPER) {
+                        onChange(appearance.copy(accent = Accent.WALLPAPER))
+                    }
+                }
             }
         }
 
-        Text("Accent: ${accentName(appearance.accent)}", style = MaterialTheme.typography.labelLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Accent.entries.filter { it != Accent.WALLPAPER }.forEach { accent ->
-                val (name, color) = swatches.getValue(accent)
-                Swatch(name, SolidColor(color), appearance.accent == accent) {
-                    onChange(appearance.copy(accent = accent))
-                }
-            }
-            if (wallpaperAvailable) {
-                val sweep = Brush.sweepGradient(listOf(Color(0xFFE8604C), Color(0xFFF2C14E), Color(0xFF4AB876), Color(0xFF3E7BE0), Color(0xFFE8604C)))
-                Swatch("Wallpaper", sweep, appearance.accent == Accent.WALLPAPER) {
-                    onChange(appearance.copy(accent = Accent.WALLPAPER))
-                }
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LabelRow("Motion", if (appearance.motion == MotionMode.EXPRESSIVE) "Springy and bouncy" else "Calm and quick")
+            SlidingSegmented(
+                options = listOf("Expressive", "Standard"),
+                selected = MotionMode.entries.indexOf(appearance.motion),
+                onSelect = { onChange(appearance.copy(motion = MotionMode.entries[it])) },
+            )
         }
+    }
+}
 
-        Text("Motion", style = MaterialTheme.typography.labelLarge)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            MotionMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = appearance.motion == mode,
-                    onClick = { onChange(appearance.copy(motion = mode)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, MotionMode.entries.size),
-                ) { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
-            }
-        }
+@Composable
+fun LabelRow(label: String, caption: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.titleSmall)
+        Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

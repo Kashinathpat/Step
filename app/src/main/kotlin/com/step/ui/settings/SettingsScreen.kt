@@ -1,18 +1,30 @@
 package com.step.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,15 +33,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.step.domain.Appearance
 import com.step.domain.CalibrationInfo
+import com.step.domain.Confidence
 import com.step.domain.Profile
+import com.step.domain.StrideModel
 import com.step.healthconnect.HealthUiState
 import com.step.miui.MiuiUiState
+import com.step.ui.components.SectionCard
 import com.step.ui.walk.calibrationDetail
 import com.step.ui.walk.calibrationHeadline
-import com.step.domain.StrideModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -56,31 +75,57 @@ fun SettingsContent(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(contentPadding).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        modifier.verticalScroll(rememberScrollState()).padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Card("Appearance") { AppearanceSection(appearance, onAppearanceChange, wallpaperAvailable) }
-        Card("Profile") { ProfileForm(profile, onChange) }
-        Card("Stride") { StrideSection(profile, calibration, onChange, onResetCalibration) }
-        if (miui != MiuiUiState.Hidden) Card("Xiaomi step history") { MiuiSection(miui, onReimportMiui) }
-        Card("Health Connect") { HealthSection(health, onConnectHealth, onSyncHealth, onReimportHealth) }
-        Card("Keep the live count fresh") { BackgroundSection(manufacturer, onOpenBackgroundSetting) }
+        SectionCard("Appearance") { AppearanceSection(appearance, onAppearanceChange, wallpaperAvailable) }
+        SectionCard("You") {
+            GoalControl(profile.dailyGoal, { onChange(profile.copy(dailyGoal = it)) })
+            BodyStats(profile, onChange)
+            SexSelector(profile.sex, { onChange(profile.copy(sex = it)) })
+        }
+        SectionCard("Stride", trailing = {
+            if (profile.manualStrideCm == null) {
+                FilledTonalButton(
+                    onClick = onResetCalibration,
+                    enabled = profile.strideCalibration != 1f || profile.strideSlope != 0f || calibration.walks > 0,
+                    modifier = Modifier.semantics { contentDescription = "Reset calibration" },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                ) { Text("Reset", style = MaterialTheme.typography.labelLarge) }
+            }
+        }) { StrideSection(profile, calibration, onChange) }
+        if (miui != MiuiUiState.Hidden) SectionCard("Xiaomi step history") { MiuiSection(miui, onReimportMiui) }
+        SectionCard("Health Connect", trailing = { ReadOnlyChip() }) {
+            HealthSection(health, onConnectHealth, onSyncHealth, onReimportHealth)
+        }
+        SectionCard("Keep the live count fresh") { BackgroundSection(manufacturer, onOpenBackgroundSetting) }
     }
 }
 
 @Composable
-private fun StrideSection(
-    profile: Profile,
-    calibration: CalibrationInfo,
-    onChange: (Profile) -> Unit,
-    onReset: () -> Unit,
-) {
+private fun ReadOnlyChip() {
+    Text(
+        "Read-only",
+        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer).padding(horizontal = 10.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onTertiaryContainer,
+    )
+}
+
+@Composable
+private fun StrideSection(profile: Profile, calibration: CalibrationInfo, onChange: (Profile) -> Unit) {
+    var advanced by rememberSaveable { mutableStateOf(profile.manualStrideCm != null) }
     var manual by rememberSaveable { mutableStateOf(profile.manualStrideCm?.let(::formatNumber).orEmpty()) }
     val stride = StrideModel.strideMeters(profile, StrideModel.DEFAULT_CADENCE) * 100
-    Text(
-        "Walking stride: %.1f cm".format(stride),
-        style = MaterialTheme.typography.titleMedium,
-    )
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("%.1f".format(Locale.US, stride), style = MaterialTheme.typography.headlineMedium)
+        Text(
+            "cm walking stride",
+            modifier = Modifier.padding(bottom = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     if (profile.manualStrideCm != null) {
         Text(
             "Using your custom stride.",
@@ -88,31 +133,66 @@ private fun StrideSection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     } else {
-        Text(
-            "Calibration x%.2f - %s".format(profile.strideCalibration, calibrationHeadline(calibration)),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ConfidenceBars(calibration.confidence)
+            Text(
+                "Calibration x%.2f - %s".format(Locale.US, profile.strideCalibration, calibrationHeadline(calibration)),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         Text(
             calibrationDetail(calibration),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-    NumberField(
-        value = manual,
-        label = "Custom stride (cm, optional)",
-        valid = manual.isEmpty() || parseInRange(manual, ProfileLimits.stride) != null,
-        modifier = Modifier.fillMaxWidth(),
+    val turn by animateFloatAsState(if (advanced) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "chevron")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClickLabel = "Toggle advanced") { advanced = !advanced }
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        manual = it
-        if (it.isEmpty()) onChange(profile.copy(manualStrideCm = null))
-        else parseInRange(it, ProfileLimits.stride)?.let { v -> onChange(profile.copy(manualStrideCm = v)) }
+        Text("Advanced", style = MaterialTheme.typography.titleSmall)
+        Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.rotate(turn))
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedButton(
-            onClick = onReset,
-            enabled = profile.strideCalibration != 1f || profile.strideSlope != 0f || calibration.walks > 0,
-        ) { Text("Reset calibration") }
+    AnimatedVisibility(advanced) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                "Set your own step length in centimeters. It replaces the learned calibration, so walks stop changing it. Clear it to go back.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            NumberField(
+                value = manual,
+                label = "Custom stride (cm, optional)",
+                valid = manual.isEmpty() || parseInRange(manual, ProfileLimits.stride) != null,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                manual = it
+                if (it.isEmpty()) onChange(profile.copy(manualStrideCm = null))
+                else parseInRange(it, ProfileLimits.stride)?.let { v -> onChange(profile.copy(manualStrideCm = v)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConfidenceBars(confidence: Confidence) {
+    val filled = confidence.ordinal
+    Row(Modifier.semantics { contentDescription = "Confidence $filled of 3" }, horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+        repeat(3) { index ->
+            Box(
+                Modifier
+                    .width(5.dp)
+                    .height((8 + index * 5).dp)
+                    .clip(CircleShape)
+                    .background(if (index < filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest),
+            )
+        }
     }
 }
 
@@ -124,10 +204,23 @@ private fun BackgroundSection(manufacturer: String, onOpen: (GuidanceAction) -> 
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    BackgroundGuidance.steps(manufacturer).forEach { step ->
-        Text(step.title, style = MaterialTheme.typography.titleMedium)
-        Text(step.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(onClick = { onOpen(step.action) }) { Text(step.button) }
+    BackgroundGuidance.steps(manufacturer).forEachIndexed { index, step ->
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(22.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("${index + 1}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary)
+                }
+                Text(step.title, style = MaterialTheme.typography.titleSmall)
+            }
+            Text(step.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            OutlinedButton(onClick = { onOpen(step.action) }) { Text(step.button) }
+        }
     }
 }
 
@@ -142,7 +235,7 @@ private fun MiuiSection(state: MiuiUiState, onReimport: () -> Unit) {
         MiuiUiState.Hidden -> Unit
         MiuiUiState.NeedsPermission -> Text(
             "Allow physical activity access to import your history.",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
         )
         is MiuiUiState.Ready -> {
             Text(
@@ -152,7 +245,7 @@ private fun MiuiSection(state: MiuiUiState, onReimport: () -> Unit) {
                     state.lastSyncMillis != null -> "Last imported " + formatSyncTime(state.lastSyncMillis)
                     else -> "Ready"
                 },
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
             )
             OutlinedButton(onClick = onReimport, enabled = !state.syncing) { Text("Re-import all") }
         }
@@ -187,7 +280,7 @@ private fun HealthSection(state: HealthUiState, onConnect: () -> Unit, onSync: (
                     state.lastSyncMillis != null -> "Last synced " + formatSyncTime(state.lastSyncMillis)
                     else -> "Connected"
                 },
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
             )
             Text(
                 "Step only reads your Health Connect data. It never changes or adds anything there.",
@@ -204,13 +297,3 @@ private fun HealthSection(state: HealthUiState, onConnect: () -> Unit, onSync: (
 
 fun formatSyncTime(millis: Long, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String =
     Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern("d MMM, HH:mm", locale))
-
-@Composable
-private fun Card(title: String, content: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            content()
-        }
-    }
-}
