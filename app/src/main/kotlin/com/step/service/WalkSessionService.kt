@@ -70,6 +70,9 @@ class WalkSessionService : Service() {
             .setCategory(Notification.CATEGORY_STATUS)
         if (state == null || !state.hasFix) {
             builder.setContentTitle(getString(R.string.walk_waiting))
+        } else if (state.snapshot.paused) {
+            builder.setContentTitle(getString(R.string.walk_paused_title, Formatters.kilometers(state.snapshot.distanceMeters)))
+                .setContentText(getString(R.string.walk_paused_text, Formatters.clock(state.snapshot.elapsedMillis)))
         } else {
             val snapshot = state.snapshot
             builder.setContentTitle(getString(R.string.walk_title, Formatters.kilometers(snapshot.distanceMeters)))

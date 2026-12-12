@@ -8,6 +8,7 @@ import com.step.data.WalkSessionEntity
 import com.step.domain.CalibrationInfo
 import com.step.domain.Split
 import com.step.domain.SpeedPoint
+import com.step.domain.TrackPoint
 import com.step.domain.WalkMath
 import com.step.walk.StrideCalibrationUpdater
 import com.step.walk.WalkRecorder
@@ -68,6 +69,10 @@ class WalkViewModel(
 
     fun start(): Boolean = recorder.start()
 
+    fun pause(): Boolean = recorder.pause()
+
+    fun resume(): Boolean = recorder.resume()
+
     fun stop(onSaved: (Long?) -> Unit) {
         viewModelScope.launch { onSaved(recorder.stop()) }
     }
@@ -78,6 +83,7 @@ data class WalkDetailState(
     val session: WalkSessionEntity? = null,
     val splits: List<Split> = emptyList(),
     val speed: List<SpeedPoint> = emptyList(),
+    val route: List<TrackPoint> = emptyList(),
 )
 
 class WalkDetailViewModel(
@@ -97,6 +103,7 @@ class WalkDetailViewModel(
                 session = session,
                 splits = WalkMath.splits(points),
                 speed = WalkMath.speedProfile(points),
+                route = points,
             )
         }
     }

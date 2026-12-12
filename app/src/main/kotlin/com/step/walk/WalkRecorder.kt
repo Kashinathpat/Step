@@ -50,6 +50,8 @@ class WalkRecorder(
     private var baseline: CounterReading? = null
     private var latest: CounterReading? = null
     private var hasFix = false
+    private var pauseCounter: Long? = null
+    private var pausedSteps = 0L
 
     fun start(): Boolean = synchronized(lock) {
         if (tracker != null) return false
@@ -57,6 +59,8 @@ class WalkRecorder(
         baseline = null
         latest = null
         hasFix = false
+        pauseCounter = null
+        pausedSteps = 0
         publish()
         jobs = listOf(
             scope.launch {
@@ -88,6 +92,27 @@ class WalkRecorder(
         true
     }
 
+    fun pause(): Boolean = synchronized(lock) {
+        val current = tracker ?: return false
+        if (current.paused) return false
+        current.pause(nowMillis())
+        pauseCounter = (latest ?: baseline)?.counter
+        publish()
+        true
+    }
+
+    fun resume(): Boolean = synchronized(lock) {
+        val current = tracker ?: return false
+        if (!current.paused) return false
+        current.resume(nowMillis())
+        val frozenAt = pauseCounter
+        val now = latest
+        if (frozenAt != null && now != null) pausedSteps += (now.counter - frozenAt).coerceAtLeast(0)
+        pauseCounter = null
+        publish()
+        true
+    }
+
     suspend fun stop(): Long? {
         val finished: Triple<WalkTracker, Int, Long>
         synchronized(lock) {
@@ -95,7 +120,7 @@ class WalkRecorder(
             jobs.forEach { it.cancel() }
             jobs = emptyList()
             tracker = null
-            finished = Triple(current, stepsNow(), nowMillis())
+            finished = Triple(current, stepsNow(), current.startMillis + current.activeMillis(nowMillis()))
             mutableState.value = WalkState.Idle
         }
         val (walk, steps, endMillis) = finished
@@ -126,7 +151,8 @@ class WalkRecorder(
     private fun stepsNow(): Int {
         val first = baseline ?: return 0
         val last = latest ?: return 0
-        return (last.counter - first.counter).toInt()
+        val end = pauseCounter ?: last.counter
+        return (end - first.counter - pausedSteps).toInt().coerceAtLeast(0)
     }
 
     private fun publish() {

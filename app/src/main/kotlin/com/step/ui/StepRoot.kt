@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -41,6 +42,7 @@ import com.step.ui.settings.BackgroundSettingsLauncher
 import com.step.ui.settings.SettingsContent
 import com.step.ui.settings.SettingsViewModel
 import com.step.tracking.TrackingStarter
+import com.step.ui.components.BottomSheetOverlay
 import com.step.ui.shell.SettingsSheet
 import com.step.ui.shell.StepShell
 import com.step.ui.shell.Tab
@@ -48,7 +50,7 @@ import com.step.ui.theme.wallpaperColorsAvailable
 import com.step.ui.today.TodayContent
 import com.step.ui.today.TodayViewModel
 import com.step.ui.walk.WalkContent
-import com.step.ui.walk.WalkDetailContent
+import com.step.ui.walk.WalkDetailSheet
 import com.step.ui.walk.WalkDetailViewModel
 import com.step.ui.walk.WalkViewModel
 import com.step.walk.WalkState
@@ -113,6 +115,9 @@ private fun MainShell(container: AppContainer, permissionGranted: Boolean, onReq
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var detailOpen by rememberSaveable { mutableStateOf(false) }
+    var walkSheet by rememberSaveable { mutableStateOf<Long?>(null) }
+    var lastSheet by remember { mutableStateOf(0L) }
+    walkSheet?.let { lastSheet = it }
     val walk by container.walkRecorder.state.collectAsStateWithLifecycle()
     val banner = (walk as? WalkState.Active)?.takeIf { tab != Tab.Walk }?.let { walkBannerText(it) }
     Box(Modifier.fillMaxSize()) {
@@ -127,15 +132,20 @@ private fun MainShell(container: AppContainer, permissionGranted: Boolean, onReq
             when (tab) {
                 Tab.Today -> TodayRoute(container, permissionGranted, onRequestPermission, padding)
                 Tab.History -> HistoryRoute(container, padding) { detailOpen = it }
-                Tab.Walk -> WalkRoute(container, padding) { detailOpen = it }
+                Tab.Walk -> WalkRoute(container, padding) { walkSheet = it }
             }
         }
         SettingsSheet(settingsOpen, { settingsOpen = false }) { padding -> SettingsRoute(container, padding) }
+        BottomSheetOverlay(visible = walkSheet != null, onDismiss = { walkSheet = null }) {
+            WalkDetailRoute(container, lastSheet) { walkSheet = null }
+        }
     }
 }
 
-fun walkBannerText(walk: WalkState.Active): String =
-    "${Formatters.kilometers(walk.snapshot.distanceMeters)} km \u00B7 ${Formatters.clock(walk.snapshot.elapsedMillis)}"
+fun walkBannerText(walk: WalkState.Active): String {
+    val text = "${Formatters.kilometers(walk.snapshot.distanceMeters)} km \u00B7 ${Formatters.clock(walk.snapshot.elapsedMillis)}"
+    return if (walk.snapshot.paused) "Paused \u00B7 $text" else text
+}
 
 @Composable
 private fun TodayRoute(
@@ -197,46 +207,39 @@ private fun HistoryRoute(container: AppContainer, padding: PaddingValues, onDeta
 }
 
 @Composable
-private fun WalkRoute(container: AppContainer, padding: PaddingValues, onDetailChange: (Boolean) -> Unit) {
+private fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWalk: (Long) -> Unit) {
     val context = LocalContext.current
-    var openWalk by rememberSaveable { mutableStateOf<Long?>(null) }
-    DetailReporter(openWalk != null, onDetailChange)
     var locationGranted by remember { mutableStateOf(TrackingStarter.hasLocationPermission(context)) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         locationGranted = TrackingStarter.hasLocationPermission(context)
     }
-    val id = openWalk
-    if (id == null) {
-        val viewModel = viewModel<WalkViewModel>(factory = viewModelFactory {
-            initializer { WalkViewModel(container.walkRecorder, container.walks, container.profiles, container.strideCalibration) }
-        })
-        val state by viewModel.state.collectAsStateWithLifecycle()
-        WalkContent(
-            state = state,
-            locationGranted = locationGranted,
-            onRequestLocation = {
-                launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-            },
-            onStart = { if (viewModel.start()) TrackingStarter.startWalkService(context) },
-            onStop = { viewModel.stop { saved -> openWalk = saved } },
-            onOpenWalk = { openWalk = it },
-            contentPadding = padding,
-            modifier = Modifier.fillMaxSize(),
-        )
-    } else {
-        BackHandler { openWalk = null }
-        val viewModel = viewModel<WalkDetailViewModel>(key = "walk-$id", factory = viewModelFactory {
-            initializer { WalkDetailViewModel(id, container.walks, container.strideCalibration) }
-        })
-        val state by viewModel.state.collectAsStateWithLifecycle()
-        WalkDetailContent(
-            state = state,
-            onBack = { openWalk = null },
-            onDelete = { viewModel.delete { openWalk = null } },
-            contentPadding = padding,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+    val viewModel = viewModel<WalkViewModel>(factory = viewModelFactory {
+        initializer { WalkViewModel(container.walkRecorder, container.walks, container.profiles, container.strideCalibration) }
+    })
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    WalkContent(
+        state = state,
+        locationGranted = locationGranted,
+        onRequestLocation = {
+            launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        },
+        onStart = { if (viewModel.start()) TrackingStarter.startWalkService(context) },
+        onPause = { viewModel.pause() },
+        onResume = { viewModel.resume() },
+        onStop = { viewModel.stop { saved -> if (saved != null) onOpenWalk(saved) } },
+        onOpenWalk = onOpenWalk,
+        contentPadding = padding,
+        modifier = Modifier.fillMaxSize(),
+    )
+}
+
+@Composable
+private fun ColumnScope.WalkDetailRoute(container: AppContainer, id: Long, onClose: () -> Unit) {
+    val viewModel = viewModel<WalkDetailViewModel>(key = "walk-$id", factory = viewModelFactory {
+        initializer { WalkDetailViewModel(id, container.walks, container.strideCalibration) }
+    })
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    WalkDetailSheet(state, onClose = onClose, onDelete = { viewModel.delete(onClose) })
 }
 
 @Composable

@@ -55,28 +55,57 @@ data class WalkSnapshot(
     val averagePaceMillisPerKm: Long,
     val splits: List<Split>,
     val speedProfile: List<SpeedPoint>,
+    val route: List<TrackPoint> = emptyList(),
+    val accuracyMeters: Int? = null,
+    val paused: Boolean = false,
 )
 
 class WalkTracker(
     val startMillis: Long,
-    private val filter: GpsTrackFilter = GpsTrackFilter(),
+    private val newFilter: () -> GpsTrackFilter = { GpsTrackFilter() },
 ) {
+    private var filter = newFilter()
     private val points = ArrayList<TrackPoint>()
+    private var pausedSince: Long? = null
+    private var pausedTotal = 0L
+    private var distanceBase = 0.0
+    private var lastAccuracy: Float? = null
 
     val track: List<TrackPoint> get() = points
+    val paused: Boolean get() = pausedSince != null
+
+    fun pause(nowMillis: Long) {
+        if (pausedSince == null) pausedSince = nowMillis
+    }
+
+    // A fresh filter after a pause keeps whatever distance was covered while paused out of the walk.
+    fun resume(nowMillis: Long) {
+        val since = pausedSince ?: return
+        pausedTotal += (nowMillis - since).coerceAtLeast(0)
+        pausedSince = null
+        filter = newFilter()
+        distanceBase = points.lastOrNull()?.distanceMeters ?: 0.0
+    }
+
+    fun activeMillis(nowMillis: Long): Long = ((pausedSince ?: nowMillis) - startMillis - pausedTotal).coerceAtLeast(0)
 
     fun onFix(fix: GpsFix): Boolean {
+        if (pausedSince != null) return false
+        lastAccuracy = fix.accuracyMeters
         val point = filter.accept(fix) ?: return false
-        points += point
+        points += TrackPoint(point.timeMillis - pausedTotal, point.latitude, point.longitude, distanceBase + point.distanceMeters)
         return true
     }
 
     fun snapshot(nowMillis: Long): WalkSnapshot = WalkSnapshot(
         distanceMeters = points.lastOrNull()?.distanceMeters ?: 0.0,
-        elapsedMillis = (nowMillis - startMillis).coerceAtLeast(0),
+        elapsedMillis = activeMillis(nowMillis),
         currentPaceMillisPerKm = WalkMath.currentPaceMillisPerKm(points),
         averagePaceMillisPerKm = WalkMath.averagePaceMillisPerKm(points),
         splits = WalkMath.splits(points),
         speedProfile = WalkMath.speedProfile(points),
+        route = points.toList(),
+        accuracyMeters = lastAccuracy?.let { Math.round(it) },
+        paused = paused,
     )
 }

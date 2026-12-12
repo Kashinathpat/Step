@@ -94,6 +94,16 @@ class WalkViewModelTest {
     }
 
     @Test
+    fun pauseAndResumeReachTheRecorder() = runTest {
+        assertFalse(viewModel.pause())
+        viewModel.start()
+        assertTrue(viewModel.pause())
+        assertTrue(awaitState { it.active?.snapshot?.paused == true }.active!!.snapshot.paused)
+        assertTrue(viewModel.resume())
+        assertFalse(awaitState { it.active?.snapshot?.paused == false }.active!!.snapshot.paused)
+    }
+
+    @Test
     fun savedWalksAppearNewestFirst() = runTest {
         walks.save(WalkSessionEntity(startMillis = 1_000, endMillis = 601_000, distanceMeters = 800.0, steps = 1_100, movingMillis = 590_000, calibratedTo = null), emptyList())
         val newest = walks.save(WalkSessionEntity(startMillis = 9_000, endMillis = 609_000, distanceMeters = 1_500.0, steps = 2_000, movingMillis = 580_000, calibratedTo = null), emptyList())

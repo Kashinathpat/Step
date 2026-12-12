@@ -1,23 +1,23 @@
 package com.step.ui.walk
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,84 +28,72 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import com.step.domain.Formatters
+import com.step.ui.components.DayTile
+import com.step.ui.components.RoundIconButton
+import com.step.ui.components.RouteView
 import com.step.ui.components.SectionCard
 import com.step.ui.components.SplitsCard
-import com.step.ui.components.StatTile
 
 @Composable
-fun WalkDetailContent(
+fun ColumnScope.WalkDetailSheet(
     state: WalkDetailState,
-    onBack: () -> Unit,
+    onClose: () -> Unit,
     onDelete: () -> Unit,
-    contentPadding: PaddingValues,
-    modifier: Modifier = Modifier,
 ) {
     var confirming by remember { mutableStateOf(false) }
     val session = state.session
-    LazyColumn(modifier = modifier, contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
-                    Text(
-                        if (session == null) "Walk" else formatWalkDate(session.startMillis),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                }
-                if (session != null) {
-                    IconButton(onClick = { confirming = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete walk") }
+    val locale = LocalConfiguration.current.locales[0]
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (session == null) "Walk" else "${Formatters.kilometers(session.distanceMeters)} km walk",
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            Text(
+                if (session == null) (if (state.loading) "Loading..." else "This walk no longer exists.") else formatWalkDate(session.startMillis, locale = locale),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (session != null) RoundIconButton(Icons.Filled.Delete, "Delete walk", { confirming = true }, size = 40.dp)
+            RoundIconButton(Icons.Filled.Close, "Close", onClose, size = 40.dp)
+        }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    if (session != null) {
+        val summary = session.toSummary()
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PaddedRow {
+                RouteView(state.route, Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer))
+            }
+            PaddedRow {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DayTile("Duration", Formatters.clock(summary.durationMillis), "", Modifier.weight(1f))
+                    DayTile("Avg pace", Formatters.pace(summary.paceMillisPerKm), "/km", Modifier.weight(1f))
                 }
             }
-        }
-        if (session == null) {
-            item {
-                Text(
-                    if (state.loading) "Loading..." else "This walk no longer exists.",
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-            return@LazyColumn
-        }
-        item {
-            val scheme = MaterialTheme.colorScheme
-            val summary = session.toSummary()
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile(
-                        Icons.Filled.DirectionsWalk, "Distance", Formatters.kilometers(session.distanceMeters), "km",
-                        scheme.primaryContainer, scheme.onPrimaryContainer, scheme.primary.copy(alpha = 0.18f),
-                        Modifier.weight(1f).fillMaxWidth(),
-                    )
-                    StatTile(
-                        Icons.Filled.Timer, "Time", Formatters.clock(summary.durationMillis), "",
-                        scheme.secondaryContainer, scheme.onSecondaryContainer, scheme.secondary.copy(alpha = 0.18f),
-                        Modifier.weight(1f).fillMaxWidth(),
-                    )
-                }
-                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile(
-                        Icons.Filled.Speed, "Avg pace", Formatters.pace(summary.paceMillisPerKm), "/km",
-                        scheme.tertiaryContainer, scheme.onTertiaryContainer, scheme.tertiary.copy(alpha = 0.18f),
-                        Modifier.weight(1f).fillMaxWidth(),
-                    )
-                    StatTile(
-                        Icons.Filled.DirectionsWalk, "Steps", Formatters.steps(session.steps), "",
-                        scheme.surfaceContainerHigh, scheme.onSurface, scheme.primary.copy(alpha = 0.18f),
-                        Modifier.weight(1f).fillMaxWidth(),
-                    )
+            PaddedRow {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    DayTile("Distance", Formatters.kilometers(session.distanceMeters), "km", Modifier.weight(1f))
+                    DayTile("Steps", Formatters.steps(session.steps), "", Modifier.weight(1f))
                 }
             }
+            SplitsCard(state.splits)
+            if (state.speed.size >= 2) SpeedCard(state.speed)
+            StrideNote(session.distanceMeters, session.steps, session.calibratedTo)
         }
-        item { StrideNote(session.distanceMeters, session.steps, session.calibratedTo) }
-        item { SplitsCard(state.splits) }
-        if (state.speed.size >= 2) item { SpeedCard(state.speed) }
     }
     if (confirming) {
         AlertDialog(
@@ -119,13 +107,15 @@ fun WalkDetailContent(
 }
 
 @Composable
+private fun PaddedRow(content: @Composable () -> Unit) {
+    Column(Modifier.padding(horizontal = 16.dp)) { content() }
+}
+
+@Composable
 private fun StrideNote(distanceMeters: Double, steps: Int, calibratedTo: Float?) {
     SectionCard("Stride") {
         if (steps > 0) {
-            Text(
-                "Measured stride: %.0f cm".format(distanceMeters / steps * 100),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Text("Measured stride: %.0f cm".format(distanceMeters / steps * 100), style = MaterialTheme.typography.labelLarge)
         }
         Text(
             if (calibratedTo != null) "Your stride calibration was updated to x%.2f.".format(calibratedTo)

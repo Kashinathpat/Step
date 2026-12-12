@@ -2,7 +2,9 @@ package com.step.ui.components.charts
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,7 +42,7 @@ fun LineChart(
     contentDescription: String,
     modifier: Modifier = Modifier,
     selectedIndex: Int? = null,
-    onSelect: (Int?) -> Unit = {},
+    onSelect: (Int) -> Unit = {},
     lineColor: Color = MaterialTheme.colorScheme.primary,
     gridColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
@@ -48,7 +50,6 @@ fun LineChart(
     val animated = values.mapIndexed { i, v -> key(i) { animateFloatAsState(v, spec, label = "point").value } }
     val measurer = rememberTextMeasurer()
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
-    val currentSelected by rememberUpdatedState(selectedIndex)
     val currentOnSelect by rememberUpdatedState(onSelect)
     val count = values.size
 
@@ -56,9 +57,16 @@ fun LineChart(
         modifier
             .semantics { this.contentDescription = contentDescription }
             .pointerInput(count) {
-                detectTapGestures { offset ->
-                    val index = LineChartMath.nearestIndex(offset.x, size.width.toFloat(), count)
-                    currentOnSelect(if (index == currentSelected) null else index)
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    fun pick(x: Float) {
+                        LineChartMath.nearestIndex(x, size.width.toFloat(), count)?.let(currentOnSelect)
+                    }
+                    pick(down.position.x)
+                    horizontalDrag(down.id) { change ->
+                        change.consume()
+                        pick(change.position.x)
+                    }
                 }
             }
     ) {

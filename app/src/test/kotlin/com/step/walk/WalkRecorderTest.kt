@@ -197,4 +197,96 @@ class WalkRecorderTest {
         val state = awaitActive { it.snapshot.distanceMeters > 150.0 }
         assertEquals(168.0, state.snapshot.distanceMeters, 20.0)
     }
+
+    @Test
+    fun pauseFreezesStepsAndResumeSkipsTheStepsTakenWhilePaused() = runTest {
+        recorder.start()
+        awaitSubscribers()
+        sensor.events.emit(reading(1_000))
+        sensor.events.emit(reading(1_100))
+        awaitActive { it.steps == 100 }
+        assertTrue(recorder.pause())
+        sensor.events.emit(reading(1_160))
+        delay(100)
+        assertEquals(100, (recorder.state.value as WalkState.Active).steps)
+        assertTrue(recorder.resume())
+        sensor.events.emit(reading(1_200))
+        assertEquals(140, awaitActive { it.steps == 140 }.steps)
+    }
+
+    @Test
+    fun pausingFreezesTheClockAndFlagsTheState() = runTest {
+        recorder.start()
+        now = base + 100_000
+        assertTrue(recorder.pause())
+        now = base + 400_000
+        val paused = awaitActive { it.snapshot.paused }
+        assertEquals(100_000, paused.snapshot.elapsedMillis)
+        assertTrue(recorder.resume())
+        now = base + 430_000
+        val running = awaitActive { !it.snapshot.paused && it.snapshot.elapsedMillis == 130_000L }
+        assertEquals(130_000, running.snapshot.elapsedMillis)
+    }
+
+    @Test
+    fun fixesWhilePausedDoNotMoveTheWalk() = runTest {
+        recorder.start()
+        awaitSubscribers()
+        for (s in 0..60) location.events.emit(fix(s, 1.4 * s))
+        val before = awaitActive { it.snapshot.distanceMeters > 70.0 }.snapshot.distanceMeters
+        recorder.pause()
+        for (s in 61..200) location.events.emit(fix(s, 84.0 + 3.0 * (s - 60)))
+        delay(150)
+        assertEquals(before, (recorder.state.value as WalkState.Active).snapshot.distanceMeters, 0.001)
+    }
+
+    @Test
+    fun pauseAndResumeNeedARunningWalk() = runTest {
+        assertFalse(recorder.pause())
+        assertFalse(recorder.resume())
+        recorder.start()
+        assertFalse(recorder.resume())
+        assertTrue(recorder.pause())
+        assertFalse(recorder.pause())
+        assertTrue(recorder.resume())
+    }
+
+    @Test
+    fun savedWalkExcludesPausedTimeAndKeepsPointTimesContinuous() = runTest {
+        recorder.start()
+        awaitSubscribers()
+        sensor.events.emit(reading(0))
+        for (s in 0..300) location.events.emit(fix(s, 1.4 * s))
+        awaitActive { it.snapshot.distanceMeters > 400.0 }
+        now = base + 300_000
+        recorder.pause()
+        now = base + 900_000
+        recorder.resume()
+        for (s in 900..1_200) location.events.emit(fix(s, 1_000.0 + 1.4 * (s - 900)))
+        sensor.events.emit(reading(1_700))
+        awaitActive { it.snapshot.distanceMeters > 800.0 && it.steps == 1_700 }
+        now = base + 1_200_000
+        val id = recorder.stop()!!
+        val session = walks.session(id)!!
+        assertEquals(base, session.startMillis)
+        assertEquals(base + 600_000, session.endMillis)
+        val times = walks.points(id).map { it.timeMillis }
+        assertEquals(times.sorted(), times)
+        assertTrue(times.last() - times.first() < 620_000)
+        assertEquals(840.0, session.distanceMeters, 50.0)
+    }
+
+    @Test
+    fun stoppingWhilePausedStillSaves() = runTest {
+        recorder.start()
+        awaitSubscribers()
+        for (s in 0..300) location.events.emit(fix(s, 1.4 * s))
+        awaitActive { it.snapshot.distanceMeters > 400.0 }
+        now = base + 300_000
+        recorder.pause()
+        now = base + 1_000_000
+        val id = recorder.stop()
+        assertNotNull(id)
+        assertEquals(base + 300_000, walks.session(id!!)!!.endMillis)
+    }
 }

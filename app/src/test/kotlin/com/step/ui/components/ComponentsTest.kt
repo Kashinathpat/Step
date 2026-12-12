@@ -5,14 +5,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -50,18 +47,8 @@ class ComponentsTest {
     }
 
     @Test
-    fun statTileDescribesItself() {
-        rule.setContent {
-            StepTheme() {
-                StatTile(Icons.Filled.Timer, "Distance", "4.20", "km", Color.White, Color.Black, Color.Gray)
-            }
-        }
-        rule.onNodeWithContentDescription("Distance 4.20 km").assertIsDisplayed()
-    }
-
-    @Test
     fun lineChartReportsNearestPoint() {
-        val taps = mutableListOf<Int?>()
+        val taps = mutableListOf<Int>()
         var selected by mutableStateOf<Int?>(null)
         rule.setContent {
             StepTheme() {
@@ -80,7 +67,7 @@ class ComponentsTest {
         rule.onNodeWithContentDescription("line").performTouchInput { click(Offset(width * 0.52f, 20f)) }
         rule.onNodeWithContentDescription("line").performTouchInput { click(Offset(width * 0.52f, 20f)) }
         rule.onNodeWithContentDescription("line").performTouchInput { click(Offset(width * 0.99f, 20f)) }
-        assertEquals(listOf(2, null, 4), taps)
+        assertEquals(listOf(2, 2, 4), taps)
     }
 
     @Test

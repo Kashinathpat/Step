@@ -33,14 +33,7 @@ fun HourlyCard(hourly: List<Int>, defaultHour: Int?) {
     val pick = (if (selected >= 0) selected else defaultHour ?: EqualizerMath.peakIndex(hourly) ?: 0).coerceIn(0, hourly.lastIndex)
     SectionCard(
         title = "Steps by hour",
-        trailing = {
-            Text(
-                "Scrub",
-                modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 9.dp, vertical = 4.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
+        trailing = { ScrubChip() },
     ) {
         Text(
             EqualizerMath.callout(pick, hourly.getOrElse(pick) { 0 }),
@@ -51,6 +44,16 @@ fun HourlyCard(hourly: List<Int>, defaultHour: Int?) {
         HourlyEqualizer(hourly, pick, onSelect = { selected = it }, modifier = Modifier.fillMaxWidth())
         HourAxisLabels()
     }
+}
+
+@Composable
+fun ScrubChip() {
+    Text(
+        "Scrub",
+        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 9.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

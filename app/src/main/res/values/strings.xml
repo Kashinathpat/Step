@@ -6,6 +6,8 @@
     <string name="notification_waiting">Counting your steps</string>
     <string name="channel_walk">GPS walk</string>
     <string name="walk_waiting">Waiting for GPS</string>
+    <string name="walk_paused_title">Paused \u00B7 %1$s km</string>
+    <string name="walk_paused_text">Walk time %1$s</string>
     <string name="walk_title">%1$s km</string>
     <string name="walk_text">%1$s  |  %2$s /km</string>
     <string name="widget_description">Steps, distance and calories for today</string>

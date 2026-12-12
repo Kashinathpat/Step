@@ -1,6 +1,7 @@
 package com.step.domain
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -112,5 +113,97 @@ class WalkMathTest {
             tracker.onFix(GpsFix(s * 1000L, 12.0, 77.0 + 1.5 * s / (111_195.0 * cos(Math.toRadians(12.0))), 5f))
         }
         assertEquals(150.0, tracker.snapshot(100_000).distanceMeters, 6.0)
+    }
+
+    private fun walkSeconds(tracker: WalkTracker, from: Int, to: Int, metersAtFrom: Double, speed: Double = 1.4, offsetNorth: Double = 0.0) {
+        for (s in from..to) tracker.onFix(fixAt(s, offsetNorth + metersAtFrom + speed * (s - from)))
+    }
+
+    @Test
+    fun pausedTimeIsRemovedFromElapsedAndFrozenWhilePaused() {
+        val tracker = WalkTracker(10_000_000L)
+        walkSeconds(tracker, 0, 100, 0.0)
+        tracker.pause(10_000_000L + 100_000)
+        assertEquals(100_000, tracker.snapshot(10_000_000L + 100_000).elapsedMillis)
+        assertEquals(100_000, tracker.snapshot(10_000_000L + 160_000).elapsedMillis)
+        tracker.resume(10_000_000L + 160_000)
+        assertEquals(110_000, tracker.snapshot(10_000_000L + 170_000).elapsedMillis)
+    }
+
+    @Test
+    fun fixesWhilePausedAreIgnored() {
+        val tracker = WalkTracker(10_000_000L)
+        walkSeconds(tracker, 0, 60, 0.0)
+        val before = tracker.track.size
+        tracker.pause(10_000_000L + 60_000)
+        assertTrue(tracker.paused)
+        for (s in 61..120) assertFalse(tracker.onFix(fixAt(s, 90.0 + (s - 60))))
+        assertEquals(before, tracker.track.size)
+    }
+
+    @Test
+    fun distanceCoveredWhilePausedIsNotCounted() {
+        val tracker = WalkTracker(10_000_000L)
+        walkSeconds(tracker, 0, 120, 0.0)
+        val metersBefore = tracker.snapshot(10_000_000L + 120_000).distanceMeters
+        tracker.pause(10_000_000L + 120_000)
+        tracker.resume(10_000_000L + 240_000)
+        walkSeconds(tracker, 240, 360, 700.0)
+        val total = tracker.snapshot(10_000_000L + 360_000).distanceMeters
+        assertEquals(metersBefore + 1.4 * 120, total, 25.0)
+        assertTrue(total < 400.0)
+    }
+
+    @Test
+    fun pausingDoesNotInflateKilometerTimes() {
+        val tracker = WalkTracker(10_000_000L)
+        walkSeconds(tracker, 0, 300, 0.0)
+        tracker.pause(10_000_000L + 300_000)
+        tracker.resume(10_000_000L + 900_000)
+        walkSeconds(tracker, 900, 1_500, 420.0, speed = 1.4)
+        val snap = tracker.snapshot(10_000_000L + 1_500_000)
+        val firstKm = snap.splits.first { it.complete }
+        assertEquals(714_000.0, firstKm.durationMillis.toDouble(), 40_000.0)
+        assertEquals(714_000.0, snap.averagePaceMillisPerKm.toDouble(), 40_000.0)
+    }
+
+    @Test
+    fun pointTimesStayIncreasingAcrossAPause() {
+        val tracker = WalkTracker(10_000_000L)
+        walkSeconds(tracker, 0, 100, 0.0)
+        tracker.pause(10_000_000L + 100_000)
+        tracker.resume(10_000_000L + 500_000)
+        walkSeconds(tracker, 500, 600, 140.0)
+        val times = tracker.track.map { it.timeMillis }
+        assertEquals(times.sorted(), times)
+        assertTrue(times.last() - times.first() < 250_000)
+    }
+
+    @Test
+    fun pausingAndResumingTwiceBehavesLikeOnce() {
+        val tracker = WalkTracker(0)
+        tracker.resume(5_000)
+        tracker.pause(10_000)
+        tracker.pause(20_000)
+        tracker.resume(30_000)
+        tracker.resume(40_000)
+        assertEquals(20_000, tracker.activeMillis(40_000))
+    }
+
+    @Test
+    fun snapshotReportsPauseRouteAndAccuracy() {
+        val tracker = WalkTracker(10_000_000L)
+        walkSeconds(tracker, 0, 60, 0.0)
+        tracker.onFix(fixAt(61, 90.0, accuracy = 7.6f))
+        assertEquals(8, tracker.snapshot(10_061_000L).accuracyMeters)
+        assertEquals(tracker.track, tracker.snapshot(10_061_000L).route)
+        assertFalse(tracker.snapshot(10_061_000L).paused)
+        tracker.pause(10_062_000L)
+        assertTrue(tracker.snapshot(10_062_000L).paused)
+    }
+
+    @Test
+    fun noFixMeansNoAccuracy() {
+        assertNull(WalkTracker(0).snapshot(1_000).accuracyMeters)
     }
 }

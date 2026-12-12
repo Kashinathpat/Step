@@ -146,6 +146,12 @@ class ShellTest {
     }
 
     @Test
+    fun pausedWalkBannerSaysSo() {
+        val snapshot = WalkSnapshot(2_340.0, 1_612_000, null, 0, emptyList(), emptyList(), paused = true)
+        assertEquals("Paused \u00B7 2.34 km \u00B7 26:52", walkBannerText(WalkState.Active(snapshot, 0, true, 0)))
+    }
+
+    @Test
     fun walkBannerTextShowsDistanceAndTime() {
         val snapshot = WalkSnapshot(2_340.0, 1_612_000, null, 0, emptyList(), listOf(SpeedPoint(100.0, 5.0)))
         assertEquals("2.34 km \u00B7 26:52", walkBannerText(WalkState.Active(snapshot, 0, true, 0)))
