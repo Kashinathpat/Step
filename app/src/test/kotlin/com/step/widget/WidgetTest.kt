@@ -257,6 +257,55 @@ class RendererTest {
         assertEquals(palette.secondary, over.getPixel(x, 40))
     }
 
+    private fun chart(values: List<Int>, overflow: Boolean = false) =
+        PulseRenderer.renderChart(values, 640, 124, density, overflow, palette)
+
+    private val day = List(24) { if (it == 8) 740 else if (it == 18) 1_120 else 0 }
+
+    @Test
+    fun chartHasTheRequestedSize() {
+        val bitmap = chart(day)
+        assertEquals(640, bitmap.width)
+        assertEquals(124, bitmap.height)
+    }
+
+    @Test
+    fun chartDrawsYAxisLabelsInTheLeftGutter() {
+        val bitmap = chart(day)
+        val gutter = (PulseRenderer.CHART_GUTTER * density).toInt()
+        val painted = (0 until bitmap.height).count { y -> (0 until gutter).any { x -> bitmap.getPixel(x, y) != Color.TRANSPARENT } }
+        assertTrue("gutter rows painted: $painted", painted > 10)
+    }
+
+    @Test
+    fun chartDrawsXAxisLabelsBelowTheBars() {
+        val bitmap = chart(day)
+        val labelTop = bitmap.height - (PulseRenderer.CHART_LABEL_ROW * density).toInt()
+        val painted = (labelTop until bitmap.height).count { y -> (0 until bitmap.width).any { x -> bitmap.getPixel(x, y) != Color.TRANSPARENT } }
+        assertTrue("label rows painted: $painted", painted > 4)
+    }
+
+    @Test
+    fun chartPeakBarUsesTheAccentAndOverflowSwitchesToTheSecondary() {
+        val gutter = PulseRenderer.CHART_GUTTER
+        val slot = (640 / density - gutter) / 24
+        val x = ((gutter + 18 * slot + slot / 2) * density).toInt()
+        assertEquals(palette.primary, chart(day).getPixel(x, 90))
+        assertEquals(palette.secondary, chart(day, overflow = true).getPixel(x, 90))
+    }
+
+    @Test
+    fun chartOfNothingStillDrawsTheAxes() {
+        val bitmap = chart(List(24) { 0 })
+        val gutter = (PulseRenderer.CHART_GUTTER * density).toInt()
+        assertTrue((0 until bitmap.height).any { y -> (0 until gutter).any { x -> bitmap.getPixel(x, y) != Color.TRANSPARENT } })
+    }
+
+    @Test
+    fun emptyChartInputIsAnEmptyBitmap() {
+        assertEquals(Color.TRANSPARENT, chart(emptyList()).getPixel(50, 50))
+    }
+
     @Test
     fun emptyPulseIsAnEmptyBitmap() {
         val bitmap = PulseRenderer.render(emptyList(), 100, 40, density, 3f, false, palette)
@@ -298,6 +347,7 @@ class StepWidgetContentTest {
     private val pocket = DpSize(156.dp, 156.dp)
     private val pill = DpSize(328.dp, 72.dp)
     private val horizon = DpSize(328.dp, 152.dp)
+    private val compact = DpSize(155.dp, 78.dp)
     private val overview = DpSize(328.dp, 236.dp)
 
     private fun run(size: DpSize, content: WidgetData, options: WidgetOptions = WidgetOptions(), check: androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest.() -> Unit) = runTest {
@@ -332,13 +382,15 @@ class StepWidgetContentTest {
     }
 
     @Test
-    fun walkButtonFollowsTheOption() = run(horizon, data) {
-        onNode(hasContentDescription("Open walk")).assertExists()
+    fun horizonShowsActiveTimeAsAPill() = run(horizon, data) {
+        onNode(hasText("58m")).assertExists()
     }
 
     @Test
-    fun walkButtonCanBeTurnedOff() = run(horizon, data, WidgetOptions(walkButton = false)) {
-        onNode(hasContentDescription("Open walk")).assertDoesNotExist()
+    fun noLayoutHasAWalkButton() {
+        listOf(horizon, pocket, pill, overview, compact).forEach { size ->
+            run(size, data) { onNode(hasContentDescription("Open walk")).assertDoesNotExist() }
+        }
     }
 
     @Test
@@ -351,25 +403,33 @@ class StepWidgetContentTest {
     }
 
     @Test
-    fun shortPocketDropsTheTelemetryLine() = run(DpSize(150.dp, 110.dp), data) {
-        onNode(hasText("4.34 km \u00B7 224 kcal")).assertDoesNotExist()
-        onNode(hasText("6,407")).assertExists()
-    }
-
-    @Test
     fun pillShowsOneLineOfNumbers() = run(pill, data) {
         onNode(hasText("6,407")).assertExists()
         onNode(hasText("/ 10k steps")).assertExists()
         onNode(hasText("4.3 km")).assertExists()
         onNode(hasText("224")).assertExists()
         onNode(hasText("64%")).assertExists()
-        onNode(hasContentDescription("Open walk")).assertExists()
     }
 
     @Test
-    fun pillWithoutTheWalkButtonKeepsTheNumbers() = run(pill, data, WidgetOptions(walkButton = false)) {
-        onNode(hasContentDescription("Open walk")).assertDoesNotExist()
+    fun narrowPillKeepsOnlyStepsAndPercent() = run(DpSize(230.dp, 72.dp), data) {
         onNode(hasText("6,407")).assertExists()
+        onNode(hasText("64%")).assertExists()
+        onNode(hasText("4.3 km")).assertDoesNotExist()
+    }
+
+    @Test
+    fun compactPocketFitsTheShortTwoByOneSize() = run(compact, data) {
+        onNode(hasText("6,407")).assertExists()
+        onNode(hasText("/ 10k steps")).assertExists()
+        onNode(hasText("64%")).assertExists()
+        onNode(hasText("4.34 km \u00B7 224 kcal")).assertDoesNotExist()
+    }
+
+    @Test
+    fun mediumPocketShowsNoTelemetryStrip() = run(DpSize(156.dp, 110.dp), data) {
+        onNode(hasText("6,407")).assertExists()
+        onNode(hasText("4.34 km \u00B7 224 kcal")).assertDoesNotExist()
     }
 
     @Test
@@ -382,7 +442,7 @@ class StepWidgetContentTest {
         onNode(hasText("58m")).assertExists()
         onNode(hasText("Steps by hour")).assertExists()
         onNode(hasText("Peak 18:00")).assertExists()
-        onNode(hasText("23")).assertExists()
+        onNode(hasContentDescription("Steps by hour chart")).assertExists()
     }
 
     @Test
@@ -424,7 +484,7 @@ class WidgetRefresherTest {
         assertEquals(1, refreshes)
         goal.value = 12_000
         assertEquals(2, refreshes)
-        options.value = WidgetOptions(walkButton = false)
+        options.value = WidgetOptions(pulseStrip = false)
         assertEquals(3, refreshes)
         scope.cancel()
     }

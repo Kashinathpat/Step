@@ -65,14 +65,12 @@ fun StepRoot(
     permissionGranted: Boolean,
     onRequestPermission: () -> Unit,
     onOnboardingFinished: () -> Unit,
-    openWalkRequest: Boolean = false,
-    onOpenWalkHandled: () -> Unit = {},
 ) {
     val onboarded by container.profiles.onboarded.collectAsStateWithLifecycle(initialValue = null)
     when (onboarded) {
         null -> Box(Modifier.fillMaxSize())
         false -> OnboardingRoute(container, permissionGranted, onRequestPermission, onOnboardingFinished)
-        true -> MainShell(container, permissionGranted, onRequestPermission, openWalkRequest, onOpenWalkHandled)
+        true -> MainShell(container, permissionGranted, onRequestPermission)
     }
 }
 
@@ -113,20 +111,8 @@ private fun OnboardingRoute(
 }
 
 @Composable
-private fun MainShell(
-    container: AppContainer,
-    permissionGranted: Boolean,
-    onRequestPermission: () -> Unit,
-    openWalkRequest: Boolean,
-    onOpenWalkHandled: () -> Unit,
-) {
+private fun MainShell(container: AppContainer, permissionGranted: Boolean, onRequestPermission: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
-    LaunchedEffect(openWalkRequest) {
-        if (openWalkRequest) {
-            tab = Tab.Walk
-            onOpenWalkHandled()
-        }
-    }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var detailOpen by rememberSaveable { mutableStateOf(false) }
     var walkSheet by rememberSaveable { mutableStateOf<Long?>(null) }

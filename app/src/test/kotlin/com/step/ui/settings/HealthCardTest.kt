@@ -328,21 +328,25 @@ class HealthCardTest {
     }
 
     @Test
-    fun widgetOptionsAreShownAndToggled() {
+    fun widgetOptionIsShownAndToggled() {
         show(HealthUiState.Loading)
         rule.onNodeWithText("Home screen widget").assertIsDisplayed()
-        rule.onNodeWithText("Quick walk button").performClick()
-        assertEquals(WidgetOptions(walkButton = false), widgetChanges.last())
         rule.onNodeWithText("Hourly pulse strip").performClick()
         assertEquals(WidgetOptions(pulseStrip = false), widgetChanges.last())
     }
 
     @Test
-    fun turnedOffWidgetOptionsAreReflectedInTheSwitches() {
-        widgetOptions = WidgetOptions(walkButton = false, pulseStrip = true)
+    fun turnedOffPulseStripIsReflectedInTheSwitch() {
+        widgetOptions = WidgetOptions(pulseStrip = false)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Quick walk button").performClick()
-        assertEquals(WidgetOptions(walkButton = true, pulseStrip = true), widgetChanges.last())
+        rule.onNodeWithText("Hourly pulse strip").performClick()
+        assertEquals(WidgetOptions(pulseStrip = true), widgetChanges.last())
+    }
+
+    @Test
+    fun thereIsNoWalkButtonOption() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Quick walk button").assertDoesNotExist()
     }
 
     @Test

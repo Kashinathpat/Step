@@ -66,12 +66,6 @@ class StepWidget : GlanceAppWidget() {
     }
 }
 
-private object Dimens {
-    const val HORIZON_CORNER = 28f
-    const val OVERVIEW_CORNER = 30f
-    const val POCKET_CORNER = 28f
-}
-
 @Composable
 fun StepWidgetContent(data: WidgetData, palette: WidgetPalette, options: WidgetOptions = WidgetOptions()) {
     val size = LocalSize.current
@@ -83,9 +77,8 @@ fun StepWidgetContent(data: WidgetData, palette: WidgetPalette, options: WidgetO
     val background = remember(layout, widthPx, heightPx, data.progress, data.overflow, palette) {
         when (layout) {
             WidgetLayout.PILL -> TideRenderer.horizontal(widthPx, heightPx, density, size.height.value / 2f, data.progress, data.overflow, palette)
-            WidgetLayout.POCKET -> TideRenderer.vertical(widthPx, heightPx, density, Dimens.POCKET_CORNER, data.progress, data.overflow, palette)
-            WidgetLayout.HORIZON -> TideRenderer.vertical(widthPx, heightPx, density, Dimens.HORIZON_CORNER, data.progress, data.overflow, palette)
-            WidgetLayout.OVERVIEW -> TideRenderer.vertical(widthPx, heightPx, density, Dimens.OVERVIEW_CORNER, data.progress, data.overflow, palette)
+            WidgetLayout.POCKET, WidgetLayout.HORIZON -> TideRenderer.vertical(widthPx, heightPx, density, CORNER, data.progress, data.overflow, palette)
+            WidgetLayout.OVERVIEW -> TideRenderer.vertical(widthPx, heightPx, density, OVERVIEW_CORNER, data.progress, data.overflow, palette)
         }
     }
     Box(
@@ -101,10 +94,10 @@ fun StepWidgetContent(data: WidgetData, palette: WidgetPalette, options: WidgetO
             contentScale = ContentScale.FillBounds,
         )
         when (layout) {
-            WidgetLayout.POCKET -> Pocket(data, palette, options, size)
-            WidgetLayout.PILL -> SlimLayout(data, palette, options)
+            WidgetLayout.POCKET -> Pocket(data, palette, size)
+            WidgetLayout.PILL -> SlimLayout(data, palette, size)
             WidgetLayout.HORIZON -> Horizon(data, palette, options, density)
-            WidgetLayout.OVERVIEW -> Overview(data, palette, options, size, density)
+            WidgetLayout.OVERVIEW -> Overview(data, palette, size, density)
         }
     }
 }
@@ -112,10 +105,6 @@ fun StepWidgetContent(data: WidgetData, palette: WidgetPalette, options: WidgetO
 private fun openToday(context: Context) = Intent(context, MainActivity::class.java).apply {
     action = Intent.ACTION_MAIN
     addCategory(Intent.CATEGORY_LAUNCHER)
-}
-
-private fun openWalk(context: Context) = Intent(context, MainActivity::class.java).apply {
-    action = MainActivity.ACTION_OPEN_WALK
 }
 
 private fun color(value: Int) = ColorProvider(Color(value))
@@ -128,11 +117,7 @@ private fun Badge(data: WidgetData, palette: WidgetPalette, detail: Boolean) {
     val overflow = data.overflowSteps > 0
     val background = if (overflow) palette.secondaryContainer else palette.pillGlass
     val foreground = if (overflow) palette.onSecondaryContainer else palette.textPrimary
-    val label = when {
-        !overflow -> "${data.percent}%"
-        detail -> "${data.percent}% \u00B7 +${Formatters.steps(data.overflowSteps)}"
-        else -> "${data.percent}%"
-    }
+    val label = if (overflow && detail) "${data.percent}% \u00B7 +${Formatters.steps(data.overflowSteps)}" else "${data.percent}%"
     Row(
         modifier = GlanceModifier.background(color(background)).cornerRadius(11.dp).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -160,27 +145,6 @@ private fun Pill(label: String, background: Int, foreground: Int, icon: Int? = n
 }
 
 @Composable
-private fun WalkButton(palette: WidgetPalette, options: WidgetOptions, size: Int) {
-    if (!options.walkButton) return
-    val context = LocalContext.current
-    Box(
-        modifier = GlanceModifier
-            .size(size.dp)
-            .background(color(palette.primaryContainer))
-            .cornerRadius((size / 2).dp)
-            .clickable(actionStartActivity(openWalk(context))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            ImageProvider(R.drawable.ic_widget_walk),
-            "Open walk",
-            GlanceModifier.size((size * 0.5f).dp),
-            colorFilter = ColorFilter.tint(color(palette.onPrimaryContainer)),
-        )
-    }
-}
-
-@Composable
 private fun Horizon(data: WidgetData, palette: WidgetPalette, options: WidgetOptions, density: Float) {
     val pulse = remember(data.hourly, data.overflowSteps, palette) {
         PulseRenderer.render(
@@ -193,8 +157,6 @@ private fun Horizon(data: WidgetData, palette: WidgetPalette, options: WidgetOpt
             Badge(data, palette, detail = true)
             Spacer(GlanceModifier.width(7.dp))
             Text("Today", style = text(palette.textSecondary, 11.5f))
-            Spacer(GlanceModifier.defaultWeight())
-            WalkButton(palette, options, 32)
         }
         Spacer(GlanceModifier.defaultWeight())
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -215,24 +177,41 @@ private fun Horizon(data: WidgetData, palette: WidgetPalette, options: WidgetOpt
             Spacer(GlanceModifier.width(6.dp))
             Pill("${data.activeKcal.toInt()} kcal", palette.secondaryContainer, palette.onSecondaryContainer, R.drawable.ic_widget_flame)
             Spacer(GlanceModifier.defaultWeight())
-            Text(data.activeTime, style = text(palette.textSecondary, 11.5f))
+            Pill(data.activeTime, palette.elevated, palette.textPrimary)
         }
     }
 }
 
 @Composable
-private fun Pocket(data: WidgetData, palette: WidgetPalette, options: WidgetOptions, size: DpSize) {
-    val tall = size.height.value >= POCKET_FULL_HEIGHT_DP
+private fun Pocket(data: WidgetData, palette: WidgetPalette, size: DpSize) {
+    when {
+        size.height.value < POCKET_COMPACT_HEIGHT_DP -> PocketCompact(data, palette)
+        else -> PocketFull(data, palette, size.height.value >= POCKET_FULL_HEIGHT_DP)
+    }
+}
+
+@Composable
+private fun PocketCompact(data: WidgetData, palette: WidgetPalette) {
+    Row(GlanceModifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column {
+            Text(Formatters.steps(data.steps), style = text(palette.textPrimary, 24f))
+            Text("/ ${goalShort(data.goal)} steps", style = text(palette.textSecondary, 10f, FontWeight.Medium))
+        }
+        Spacer(GlanceModifier.defaultWeight())
+        Badge(data, palette, detail = false)
+    }
+}
+
+@Composable
+private fun PocketFull(data: WidgetData, palette: WidgetPalette, showTelemetry: Boolean) {
     Column(GlanceModifier.fillMaxSize().padding(12.dp)) {
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Badge(data, palette, detail = false)
-            Spacer(GlanceModifier.defaultWeight())
-            WalkButton(palette, options, 28)
         }
         Spacer(GlanceModifier.defaultWeight())
         Text(Formatters.steps(data.steps), style = text(palette.textPrimary, 30f))
         Text("/ ${goalShort(data.goal)} steps", style = text(palette.textSecondary, 11f, FontWeight.Medium))
-        if (tall) {
+        if (showTelemetry) {
             Spacer(GlanceModifier.height(8.dp))
             Box(
                 GlanceModifier.fillMaxWidth().background(color(palette.pillGlass)).cornerRadius(12.dp).padding(horizontal = 8.dp, vertical = 5.dp),
@@ -248,32 +227,31 @@ private fun Pocket(data: WidgetData, palette: WidgetPalette, options: WidgetOpti
 }
 
 @Composable
-private fun SlimLayout(data: WidgetData, palette: WidgetPalette, options: WidgetOptions) {
-    Row(GlanceModifier.fillMaxSize().padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (options.walkButton) {
-            WalkButton(palette, options, 38)
-            Spacer(GlanceModifier.width(10.dp))
-        }
+private fun SlimLayout(data: WidgetData, palette: WidgetPalette, size: DpSize) {
+    val narrow = size.width.value < SLIM_NARROW_WIDTH_DP
+    Row(GlanceModifier.fillMaxSize().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
         Column {
             Text(Formatters.steps(data.steps), style = text(palette.textPrimary, 21f))
             Text("/ ${goalShort(data.goal)} steps", style = text(palette.textSecondary, 10.5f, FontWeight.Medium))
         }
         Spacer(GlanceModifier.defaultWeight())
-        Pill("${oneDecimalKm(data.distanceMeters)} km", palette.primaryContainer, palette.onPrimaryContainer)
-        Spacer(GlanceModifier.width(5.dp))
-        Pill("${data.activeKcal.toInt()}", palette.secondaryContainer, palette.onSecondaryContainer)
-        Spacer(GlanceModifier.width(5.dp))
+        if (!narrow) {
+            Pill("${oneDecimalKm(data.distanceMeters)} km", palette.primaryContainer, palette.onPrimaryContainer)
+            Spacer(GlanceModifier.width(5.dp))
+            Pill("${data.activeKcal.toInt()}", palette.secondaryContainer, palette.onSecondaryContainer)
+            Spacer(GlanceModifier.width(5.dp))
+        }
         Badge(data, palette, detail = false)
     }
 }
 
 @Composable
-private fun Overview(data: WidgetData, palette: WidgetPalette, options: WidgetOptions, size: DpSize, density: Float) {
-    val barsWidth = size.width.value - 2 * OVERVIEW_PADDING_H - 2 * CARD_PADDING_H
-    val pulse = remember(data.hourly, data.overflowSteps, palette, barsWidth) {
-        PulseRenderer.render(
-            data.hourly, (barsWidth * density).toInt(), (OVERVIEW_PULSE_HEIGHT * density).toInt(),
-            density, 2.5f, data.overflowSteps > 0, palette,
+private fun Overview(data: WidgetData, palette: WidgetPalette, size: DpSize, density: Float) {
+    val chartWidth = size.width.value - 2 * OVERVIEW_PADDING_H - 2 * CARD_PADDING_H
+    val chart = remember(data.hourly, data.overflowSteps, palette, chartWidth) {
+        PulseRenderer.renderChart(
+            data.hourly, (chartWidth * density).toInt(), (OVERVIEW_CHART_HEIGHT * density).toInt(),
+            density, data.overflowSteps > 0, palette,
         )
     }
     Column(GlanceModifier.fillMaxSize().padding(horizontal = OVERVIEW_PADDING_H.dp, vertical = 14.dp)) {
@@ -281,8 +259,6 @@ private fun Overview(data: WidgetData, palette: WidgetPalette, options: WidgetOp
             Text("Today", style = text(palette.textPrimary, 12f, FontWeight.Bold))
             Spacer(GlanceModifier.width(7.dp))
             Badge(data, palette, detail = true)
-            Spacer(GlanceModifier.defaultWeight())
-            WalkButton(palette, options, 30)
         }
         Spacer(GlanceModifier.height(6.dp))
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -296,7 +272,7 @@ private fun Overview(data: WidgetData, palette: WidgetPalette, options: WidgetOp
             Spacer(GlanceModifier.width(6.dp))
             Pill("${data.activeKcal.toInt()} kcal", palette.secondaryContainer, palette.onSecondaryContainer)
             Spacer(GlanceModifier.width(6.dp))
-            Pill(data.activeTime, palette.pillGlass, palette.textPrimary)
+            Pill(data.activeTime, palette.elevated, palette.textPrimary)
         }
         Spacer(GlanceModifier.defaultWeight())
         Column(
@@ -307,15 +283,8 @@ private fun Overview(data: WidgetData, palette: WidgetPalette, options: WidgetOp
                 Spacer(GlanceModifier.defaultWeight())
                 data.peakHour?.let { Text("Peak %02d:00".format(it), style = text(palette.primary, 10f)) }
             }
-            Spacer(GlanceModifier.height(6.dp))
-            Image(ImageProvider(pulse), "Steps by hour", GlanceModifier.size(barsWidth.dp, OVERVIEW_PULSE_HEIGHT.dp))
             Spacer(GlanceModifier.height(4.dp))
-            Row(GlanceModifier.fillMaxWidth()) {
-                listOf("00", "06", "12", "18", "23").forEachIndexed { index, label ->
-                    if (index > 0) Spacer(GlanceModifier.defaultWeight())
-                    Text(label, style = text(palette.textSecondary, 9f, FontWeight.Medium))
-                }
-            }
+            Image(ImageProvider(chart), "Steps by hour chart", GlanceModifier.size(chartWidth.dp, OVERVIEW_CHART_HEIGHT.dp))
         }
     }
 }
@@ -324,9 +293,13 @@ private fun oneDecimalKm(meters: Double): String = String.format(Locale.getDefau
 
 private fun goalShort(goal: Int): String = if (goal % 1000 == 0) "${goal / 1000}k" else Formatters.steps(goal)
 
+private const val CORNER = 28f
+private const val OVERVIEW_CORNER = 30f
 private const val PULSE_WIDTH = 92
 private const val PULSE_HEIGHT = 26
-private const val OVERVIEW_PULSE_HEIGHT = 36
+private const val OVERVIEW_CHART_HEIGHT = 62
 private const val OVERVIEW_PADDING_H = 15
 private const val CARD_PADDING_H = 12
+private const val POCKET_COMPACT_HEIGHT_DP = 100
 private const val POCKET_FULL_HEIGHT_DP = 130
+private const val SLIM_NARROW_WIDTH_DP = 260

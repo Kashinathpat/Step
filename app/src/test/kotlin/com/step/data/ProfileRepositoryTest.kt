@@ -98,17 +98,17 @@ class ProfileRepositoryTest {
     @Test
     fun widgetOptionsDefaultToEverythingOn() = runTest {
         val repo = tempProfileRepository(folder.root)
-        assertEquals(WidgetOptions(walkButton = true, pulseStrip = true), repo.widgetOptions.first())
+        assertEquals(WidgetOptions(pulseStrip = true), repo.widgetOptions.first())
     }
 
     @Test
     fun widgetOptionsRoundTripAndStayApartFromOtherSettings() = runTest {
         val repo = tempProfileRepository(folder.root)
         repo.setAppearance(Appearance(ThemeMode.DARK, Accent.TEAL))
-        repo.setWidgetOptions(WidgetOptions(walkButton = false, pulseStrip = true))
-        assertEquals(WidgetOptions(walkButton = false, pulseStrip = true), repo.widgetOptions.first())
-        repo.setWidgetOptions(WidgetOptions(walkButton = false, pulseStrip = false))
-        assertEquals(WidgetOptions(walkButton = false, pulseStrip = false), repo.widgetOptions.first())
+        repo.setWidgetOptions(WidgetOptions(pulseStrip = false))
+        assertEquals(WidgetOptions(pulseStrip = false), repo.widgetOptions.first())
+        repo.setWidgetOptions(WidgetOptions(pulseStrip = true))
+        assertEquals(WidgetOptions(pulseStrip = true), repo.widgetOptions.first())
         assertEquals(Accent.TEAL, repo.appearance.first().accent)
         assertEquals(Profile(), repo.current())
     }

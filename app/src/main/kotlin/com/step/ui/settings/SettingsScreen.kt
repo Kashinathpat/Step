@@ -110,7 +110,6 @@ fun SettingsContent(
 
 @Composable
 private fun WidgetSection(options: WidgetOptions, onChange: (WidgetOptions) -> Unit) {
-    SwitchRow("Quick walk button", "Opens the Walk tab from the widget", options.walkButton) { onChange(options.copy(walkButton = it)) }
     SwitchRow("Hourly pulse strip", "Shown on the 4x2 widget", options.pulseStrip) { onChange(options.copy(pulseStrip = it)) }
 }
 

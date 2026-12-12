@@ -53,10 +53,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
     }
 
     val widgetOptions: Flow<WidgetOptions> = store.data.map { prefs ->
-        WidgetOptions(
-            walkButton = prefs[WIDGET_WALK_BUTTON] ?: true,
-            pulseStrip = prefs[WIDGET_PULSE_STRIP] ?: true,
-        )
+        WidgetOptions(pulseStrip = prefs[WIDGET_PULSE_STRIP] ?: true)
     }
 
     val onboarded: Flow<Boolean> = store.data.map { it[ONBOARDED] == 1 }
@@ -110,10 +107,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
     }
 
     suspend fun setWidgetOptions(options: WidgetOptions) {
-        store.edit {
-            it[WIDGET_WALK_BUTTON] = options.walkButton
-            it[WIDGET_PULSE_STRIP] = options.pulseStrip
-        }
+        store.edit { it[WIDGET_PULSE_STRIP] = options.pulseStrip }
     }
 
     suspend fun markOnboarded() {
@@ -135,7 +129,6 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACCENT = stringPreferencesKey("accent")
         val MOTION_MODE = stringPreferencesKey("motion_mode")
-        val WIDGET_WALK_BUTTON = booleanPreferencesKey("widget_walk_button")
         val WIDGET_PULSE_STRIP = booleanPreferencesKey("widget_pulse_strip")
 
         inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =

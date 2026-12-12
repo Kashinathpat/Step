@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
+import com.step.ui.components.charts.ChartAxisMath
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -136,6 +137,14 @@ object TideRenderer {
 object PulseRenderer {
     private const val MIN_PERCENT = 14
     private const val EMPTY_PERCENT = 10
+    const val CHART_GUTTER = 26f
+    private const val CHART_GUTTER_GAP = 5f
+    private const val CHART_TOP_INSET = 6f
+    const val CHART_LABEL_ROW = 14f
+    private const val CHART_TEXT = 9f
+    private const val CHART_BAR_GAP = 2.5f
+    private const val CHART_MIN_BAR = 2f
+    private val CHART_HOURS = listOf(0, 6, 12, 18, 23)
 
     fun render(values: List<Int>, widthPx: Int, heightPx: Int, density: Float, gapDp: Float, overflow: Boolean, palette: WidgetPalette): Bitmap {
         val bitmap = createBitmap(max(1, widthPx), max(1, heightPx))
@@ -164,6 +173,55 @@ object PulseRenderer {
             }
             val barWidth = slot - gapDp
             canvas.drawRoundRect(RectF(i * slot + gapDp / 2f, h - barHeight, i * slot + gapDp / 2f + barWidth, h), barWidth / 2f, barWidth / 2f, paint)
+        }
+        return bitmap
+    }
+
+    fun renderChart(values: List<Int>, widthPx: Int, heightPx: Int, density: Float, overflow: Boolean, palette: WidgetPalette): Bitmap {
+        val bitmap = createBitmap(max(1, widthPx), max(1, heightPx))
+        if (values.isEmpty()) return bitmap
+        val canvas = Canvas(bitmap)
+        canvas.scale(density, density)
+        val w = widthPx / density
+        val h = heightPx / density
+        val axis = ChartAxisMath.axis((values.maxOrNull() ?: 0).toFloat(), targetIntervals = 2)
+        val chartTop = CHART_TOP_INSET
+        val chartBottom = h - CHART_LABEL_ROW
+        val chartHeight = chartBottom - chartTop
+        val left = CHART_GUTTER
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = palette.textSecondary
+            textSize = CHART_TEXT
+        }
+        val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = palette.outline
+            strokeWidth = 1f
+        }
+        text.textAlign = Paint.Align.RIGHT
+        axis.ticks.forEach { tick ->
+            val y = chartBottom - chartHeight * tick / axis.top
+            canvas.drawLine(left, y, w, y, grid)
+            canvas.drawText(ChartAxisMath.label(tick), left - CHART_GUTTER_GAP, y + CHART_TEXT * 0.35f, text)
+        }
+        val peak = peakIndex(values)
+        val slot = (w - left) / values.size
+        val barWidth = slot - CHART_BAR_GAP
+        val bar = Paint(Paint.ANTI_ALIAS_FLAG)
+        values.forEachIndexed { i, v ->
+            val barHeight = max(CHART_MIN_BAR, chartHeight * v / axis.top)
+            val isPeak = i == peak
+            bar.color = when {
+                isPeak -> if (overflow) palette.secondary else palette.primary
+                v > 0 -> palette.onPrimaryContainer
+                else -> palette.outline
+            }
+            bar.alpha = if (isPeak) 255 else if (v > 0) 107 else 115
+            val x = left + i * slot + CHART_BAR_GAP / 2f
+            canvas.drawRoundRect(RectF(x, chartBottom - barHeight, x + barWidth, chartBottom), barWidth / 2f, barWidth / 2f, bar)
+        }
+        text.textAlign = Paint.Align.CENTER
+        CHART_HOURS.forEach { hour ->
+            if (hour < values.size) canvas.drawText("%02d".format(hour), left + hour * slot + slot / 2f, h - CHART_TEXT * 0.2f, text)
         }
         return bitmap
     }

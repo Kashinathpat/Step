@@ -100,8 +100,8 @@ class SettingsViewModelTest {
     @Test
     fun widgetOptionsAreSavedAndObserved() = runTest {
         assertEquals(WidgetOptions(), await { viewModel.widgetOptions.first() })
-        viewModel.setWidgetOptions(WidgetOptions(walkButton = false, pulseStrip = true))
-        val saved = await { viewModel.widgetOptions.first { !it.walkButton } }
-        assertEquals(true, saved.pulseStrip)
+        viewModel.setWidgetOptions(WidgetOptions(pulseStrip = false))
+        val saved = await { viewModel.widgetOptions.first { !it.pulseStrip } }
+        assertEquals(false, saved.pulseStrip)
     }
 }
