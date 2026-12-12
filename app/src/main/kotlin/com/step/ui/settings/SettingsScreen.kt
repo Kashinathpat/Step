@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,6 +46,7 @@ import com.step.domain.CalibrationInfo
 import com.step.domain.Confidence
 import com.step.domain.Profile
 import com.step.domain.StrideModel
+import com.step.domain.WidgetOptions
 import com.step.healthconnect.HealthUiState
 import com.step.miui.MiuiUiState
 import com.step.ui.components.SectionCard
@@ -59,6 +62,8 @@ fun SettingsContent(
     appearance: Appearance,
     onAppearanceChange: (Appearance) -> Unit,
     wallpaperAvailable: Boolean,
+    widgetOptions: WidgetOptions,
+    onWidgetOptionsChange: (WidgetOptions) -> Unit,
     profile: Profile,
     onChange: (Profile) -> Unit,
     calibration: CalibrationInfo,
@@ -79,6 +84,7 @@ fun SettingsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         SectionCard("Appearance") { AppearanceSection(appearance, onAppearanceChange, wallpaperAvailable) }
+        SectionCard("Home screen widget") { WidgetSection(widgetOptions, onWidgetOptionsChange) }
         SectionCard("You") {
             GoalControl(profile.dailyGoal, { onChange(profile.copy(dailyGoal = it)) })
             BodyStats(profile, onChange)
@@ -99,6 +105,27 @@ fun SettingsContent(
             HealthSection(health, onConnectHealth, onSyncHealth, onReimportHealth)
         }
         SectionCard("Keep the live count fresh") { BackgroundSection(manufacturer, onOpenBackgroundSetting) }
+    }
+}
+
+@Composable
+private fun WidgetSection(options: WidgetOptions, onChange: (WidgetOptions) -> Unit) {
+    SwitchRow("Quick walk button", "Opens the Walk tab from the widget", options.walkButton) { onChange(options.copy(walkButton = it)) }
+    SwitchRow("Hourly pulse strip", "Shown on the 4x2 widget", options.pulseStrip) { onChange(options.copy(pulseStrip = it)) }
+}
+
+@Composable
+private fun SwitchRow(title: String, caption: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 

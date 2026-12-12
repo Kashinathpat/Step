@@ -17,8 +17,8 @@ android {
         applicationId = "com.step"
         minSdk = 29
         targetSdk = 37
-        versionCode = 12
-        versionName = "1.1.1"
+        versionCode = 13
+        versionName = "1.1.2"
         manifestPlaceholders["appLabel"] = "Step"
     }
 

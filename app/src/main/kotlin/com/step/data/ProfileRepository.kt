@@ -3,6 +3,7 @@ package com.step.data
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -16,6 +17,7 @@ import com.step.domain.MotionMode
 import com.step.domain.Profile
 import com.step.domain.Sex
 import com.step.domain.ThemeMode
+import com.step.domain.WidgetOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -47,6 +49,13 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
             theme = prefs[THEME_MODE].toEnum(ThemeMode.SYSTEM),
             accent = prefs[ACCENT].toEnum(Accent.OLIVE),
             motion = prefs[MOTION_MODE].toEnum(MotionMode.EXPRESSIVE),
+        )
+    }
+
+    val widgetOptions: Flow<WidgetOptions> = store.data.map { prefs ->
+        WidgetOptions(
+            walkButton = prefs[WIDGET_WALK_BUTTON] ?: true,
+            pulseStrip = prefs[WIDGET_PULSE_STRIP] ?: true,
         )
     }
 
@@ -100,6 +109,13 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         }
     }
 
+    suspend fun setWidgetOptions(options: WidgetOptions) {
+        store.edit {
+            it[WIDGET_WALK_BUTTON] = options.walkButton
+            it[WIDGET_PULSE_STRIP] = options.pulseStrip
+        }
+    }
+
     suspend fun markOnboarded() {
         store.edit { it[ONBOARDED] = 1 }
     }
@@ -119,6 +135,8 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACCENT = stringPreferencesKey("accent")
         val MOTION_MODE = stringPreferencesKey("motion_mode")
+        val WIDGET_WALK_BUTTON = booleanPreferencesKey("widget_walk_button")
+        val WIDGET_PULSE_STRIP = booleanPreferencesKey("widget_pulse_strip")
 
         inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
             this?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default

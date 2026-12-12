@@ -6,6 +6,7 @@ import com.step.data.ProfileRepository
 import com.step.domain.Appearance
 import com.step.domain.CalibrationInfo
 import com.step.domain.Profile
+import com.step.domain.WidgetOptions
 import com.step.walk.StrideCalibrationUpdater
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +25,13 @@ class SettingsViewModel(
 
     val appearance: StateFlow<Appearance> = profiles.appearance
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Appearance())
+
+    val widgetOptions: StateFlow<WidgetOptions> = profiles.widgetOptions
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WidgetOptions())
+
+    fun setWidgetOptions(options: WidgetOptions) {
+        viewModelScope.launch { profiles.setWidgetOptions(options) }
+    }
 
     fun setAppearance(appearance: Appearance) {
         viewModelScope.launch { profiles.setAppearance(appearance) }

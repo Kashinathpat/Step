@@ -8,6 +8,7 @@ import com.step.domain.MotionMode
 import com.step.domain.Profile
 import com.step.domain.Sex
 import com.step.domain.ThemeMode
+import com.step.domain.WidgetOptions
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -92,5 +93,23 @@ class ProfileRepositoryTest {
         assertEquals(188f, repo.current().heightCm)
         repo.save(Profile(heightCm = 170f))
         assertEquals(ThemeMode.DARK, repo.appearance.first().theme)
+    }
+
+    @Test
+    fun widgetOptionsDefaultToEverythingOn() = runTest {
+        val repo = tempProfileRepository(folder.root)
+        assertEquals(WidgetOptions(walkButton = true, pulseStrip = true), repo.widgetOptions.first())
+    }
+
+    @Test
+    fun widgetOptionsRoundTripAndStayApartFromOtherSettings() = runTest {
+        val repo = tempProfileRepository(folder.root)
+        repo.setAppearance(Appearance(ThemeMode.DARK, Accent.TEAL))
+        repo.setWidgetOptions(WidgetOptions(walkButton = false, pulseStrip = true))
+        assertEquals(WidgetOptions(walkButton = false, pulseStrip = true), repo.widgetOptions.first())
+        repo.setWidgetOptions(WidgetOptions(walkButton = false, pulseStrip = false))
+        assertEquals(WidgetOptions(walkButton = false, pulseStrip = false), repo.widgetOptions.first())
+        assertEquals(Accent.TEAL, repo.appearance.first().accent)
+        assertEquals(Profile(), repo.current())
     }
 }

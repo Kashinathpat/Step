@@ -20,6 +20,7 @@ import com.step.domain.Confidence
 import com.step.domain.MotionMode
 import com.step.domain.Profile
 import com.step.domain.Sex
+import com.step.domain.WidgetOptions
 import com.step.domain.ThemeMode
 import com.step.healthconnect.HealthUiState
 import com.step.miui.MiuiUiState
@@ -52,6 +53,8 @@ class HealthCardTest {
     private var profile = Profile()
     private val opened = mutableListOf<GuidanceAction>()
     private val profileChanges = mutableListOf<Profile>()
+    private var widgetOptions = WidgetOptions()
+    private val widgetChanges = mutableListOf<WidgetOptions>()
 
     private fun show(state: HealthUiState) = rule.setContent {
         StepTheme() {
@@ -59,6 +62,8 @@ class HealthCardTest {
                 appearance = appearance,
                 onAppearanceChange = { appearanceChanges += it },
                 wallpaperAvailable = wallpaper,
+                widgetOptions = widgetOptions,
+                onWidgetOptionsChange = { widgetChanges += it },
                 profile = profile,
                 onChange = { profileChanges += it },
                 calibration = calibration,
@@ -320,6 +325,24 @@ class HealthCardTest {
         assertEquals(Sex.FEMALE, profileChanges.last().sex)
         rule.onNodeWithContentDescription("Daily goal").performSemanticsAction(SemanticsActions.SetProgress) { it(12_000f) }
         assertEquals(12_000, profileChanges.last().dailyGoal)
+    }
+
+    @Test
+    fun widgetOptionsAreShownAndToggled() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Home screen widget").assertIsDisplayed()
+        rule.onNodeWithText("Quick walk button").performClick()
+        assertEquals(WidgetOptions(walkButton = false), widgetChanges.last())
+        rule.onNodeWithText("Hourly pulse strip").performClick()
+        assertEquals(WidgetOptions(pulseStrip = false), widgetChanges.last())
+    }
+
+    @Test
+    fun turnedOffWidgetOptionsAreReflectedInTheSwitches() {
+        widgetOptions = WidgetOptions(walkButton = false, pulseStrip = true)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Quick walk button").performClick()
+        assertEquals(WidgetOptions(walkButton = true, pulseStrip = true), widgetChanges.last())
     }
 
     @Test

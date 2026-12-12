@@ -65,12 +65,14 @@ fun StepRoot(
     permissionGranted: Boolean,
     onRequestPermission: () -> Unit,
     onOnboardingFinished: () -> Unit,
+    openWalkRequest: Boolean = false,
+    onOpenWalkHandled: () -> Unit = {},
 ) {
     val onboarded by container.profiles.onboarded.collectAsStateWithLifecycle(initialValue = null)
     when (onboarded) {
         null -> Box(Modifier.fillMaxSize())
         false -> OnboardingRoute(container, permissionGranted, onRequestPermission, onOnboardingFinished)
-        true -> MainShell(container, permissionGranted, onRequestPermission)
+        true -> MainShell(container, permissionGranted, onRequestPermission, openWalkRequest, onOpenWalkHandled)
     }
 }
 
@@ -111,8 +113,20 @@ private fun OnboardingRoute(
 }
 
 @Composable
-private fun MainShell(container: AppContainer, permissionGranted: Boolean, onRequestPermission: () -> Unit) {
+private fun MainShell(
+    container: AppContainer,
+    permissionGranted: Boolean,
+    onRequestPermission: () -> Unit,
+    openWalkRequest: Boolean,
+    onOpenWalkHandled: () -> Unit,
+) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
+    LaunchedEffect(openWalkRequest) {
+        if (openWalkRequest) {
+            tab = Tab.Walk
+            onOpenWalkHandled()
+        }
+    }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var detailOpen by rememberSaveable { mutableStateOf(false) }
     var walkSheet by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -263,12 +277,15 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
     val calibration by viewModel.calibrationInfo.collectAsStateWithLifecycle()
     val miuiState by miui.state.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
+    val widgetOptions by viewModel.widgetOptions.collectAsStateWithLifecycle()
     val healthState by health.state.collectAsStateWithLifecycle()
     profile?.let {
         SettingsContent(
             appearance = appearance,
             onAppearanceChange = viewModel::setAppearance,
             wallpaperAvailable = wallpaperColorsAvailable(),
+            widgetOptions = widgetOptions,
+            onWidgetOptionsChange = viewModel::setWidgetOptions,
             profile = it,
             onChange = viewModel::update,
             calibration = calibration,

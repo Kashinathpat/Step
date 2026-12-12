@@ -15,6 +15,7 @@ import com.step.domain.CalibrationInfo
 import com.step.domain.MotionMode
 import com.step.domain.Profile
 import com.step.domain.ThemeMode
+import com.step.domain.WidgetOptions
 import com.step.walk.StrideCalibrationUpdater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -94,5 +95,13 @@ class SettingsViewModelTest {
         val saved = await { viewModel.appearance.first { it.accent == Accent.TEAL } }
         assertEquals(ThemeMode.DARK, saved.theme)
         assertEquals(MotionMode.STANDARD, saved.motion)
+    }
+
+    @Test
+    fun widgetOptionsAreSavedAndObserved() = runTest {
+        assertEquals(WidgetOptions(), await { viewModel.widgetOptions.first() })
+        viewModel.setWidgetOptions(WidgetOptions(walkButton = false, pulseStrip = true))
+        val saved = await { viewModel.widgetOptions.first { !it.walkButton } }
+        assertEquals(true, saved.pulseStrip)
     }
 }
