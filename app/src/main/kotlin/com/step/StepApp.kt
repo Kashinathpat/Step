@@ -2,11 +2,14 @@ package com.step
 
 import android.app.Application
 import android.content.res.Configuration
+import com.step.tracking.TrackingStarter
 import com.step.widget.WidgetRefresher
 import com.step.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class StepApp : Application() {
@@ -18,6 +21,11 @@ class StepApp : Application() {
         super.onCreate()
         container = AppContainer.create(this)
         val profiles = container.profiles
+        appScope.launch {
+            profiles.stepNotification.distinctUntilChanged().drop(1).collect { enabled ->
+                if (enabled) TrackingStarter.start(this@StepApp) else TrackingStarter.stop(this@StepApp)
+            }
+        }
         WidgetRefresher(profiles.appearance, profiles.dailyGoal, profiles.widgetOptions, appScope) {
             WidgetUpdater.forceUpdate(this)
         }.start()

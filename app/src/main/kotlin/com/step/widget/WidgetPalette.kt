@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.step.domain.Accent
 import com.step.domain.Appearance
+import com.step.domain.ThemeMode
 import com.step.ui.theme.StepExtraColors
 import com.step.ui.theme.StepPalettes
 
@@ -40,6 +41,9 @@ class WidgetPalette(
 }
 
 object WidgetPalettes {
+    fun forNotification(context: Context, appearance: Appearance): WidgetPalette =
+        resolve(context, appearance.copy(theme = ThemeMode.SYSTEM), isSystemNight(context))
+
     fun isSystemNight(context: Context): Boolean =
         context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 

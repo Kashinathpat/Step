@@ -29,6 +29,13 @@ class SettingsViewModel(
     val widgetOptions: StateFlow<WidgetOptions> = profiles.widgetOptions
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WidgetOptions())
 
+    val stepNotification: StateFlow<Boolean> = profiles.stepNotification
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setStepNotification(enabled: Boolean) {
+        viewModelScope.launch { profiles.setStepNotification(enabled) }
+    }
+
     fun setWidgetOptions(options: WidgetOptions) {
         viewModelScope.launch { profiles.setWidgetOptions(options) }
     }

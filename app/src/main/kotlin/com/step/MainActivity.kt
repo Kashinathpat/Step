@@ -1,6 +1,8 @@
 package com.step
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -28,6 +30,7 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private var permissionGranted by mutableStateOf(false)
+    private var openTodayRequest by mutableStateOf(false)
 
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         refreshPermission()
@@ -36,6 +39,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        openTodayRequest = intent?.action == ACTION_OPEN_TODAY
         val container = (application as StepApp).container
         setContent {
             val appearance by container.profiles.appearance.collectAsStateWithLifecycle(initialValue = Appearance())
@@ -51,11 +55,19 @@ class MainActivity : ComponentActivity() {
                         container = container,
                         permissionGranted = permissionGranted,
                         onRequestPermission = ::requestPermissions,
-                        onOnboardingFinished = { TrackingStarter.start(this) },
+                        openTodayRequest = openTodayRequest,
+                        onOpenTodayHandled = { openTodayRequest = false },
+                        onOnboardingFinished = { lifecycleScope.launch { TrackingStarter.startIfEnabled(this@MainActivity) } },
                     )
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openTodayRequest = intent.action == ACTION_OPEN_TODAY
     }
 
     override fun onResume() {
@@ -70,7 +82,7 @@ class MainActivity : ComponentActivity() {
 
     private fun refreshPermission() {
         permissionGranted = TrackingStarter.hasPermission(this)
-        if (permissionGranted) TrackingStarter.start(this)
+        if (permissionGranted) lifecycleScope.launch { TrackingStarter.startIfEnabled(this@MainActivity) }
     }
 
     private fun requestPermissions() {
@@ -79,5 +91,11 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
         }
         permissions.launch(wanted.toTypedArray())
+    }
+
+    companion object {
+        const val ACTION_OPEN_TODAY = "com.step.action.OPEN_TODAY"
+
+        fun openTodayIntent(context: Context) = Intent(context, MainActivity::class.java).apply { action = ACTION_OPEN_TODAY }
     }
 }

@@ -59,6 +59,8 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         WidgetOptions(pulseStrip = prefs[WIDGET_PULSE_STRIP] ?: true)
     }
 
+    val stepNotification: Flow<Boolean> = store.data.map { it[STEP_NOTIFICATION] ?: true }
+
     val onboarded: Flow<Boolean> = store.data.map { it[ONBOARDED] == 1 }
 
     suspend fun current(): Profile = profile.first()
@@ -113,6 +115,10 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         store.edit { it[WIDGET_PULSE_STRIP] = options.pulseStrip }
     }
 
+    suspend fun setStepNotification(enabled: Boolean) {
+        store.edit { it[STEP_NOTIFICATION] = enabled }
+    }
+
     suspend fun markOnboarded() {
         store.edit { it[ONBOARDED] = 1 }
     }
@@ -133,6 +139,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val ACCENT = stringPreferencesKey("accent")
         val MOTION_MODE = stringPreferencesKey("motion_mode")
         val WIDGET_PULSE_STRIP = booleanPreferencesKey("widget_pulse_strip")
+        val STEP_NOTIFICATION = booleanPreferencesKey("step_notification")
 
         inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
             this?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default

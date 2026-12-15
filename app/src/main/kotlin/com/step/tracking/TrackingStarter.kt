@@ -8,9 +8,11 @@ import androidx.core.content.ContextCompat
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
+import com.step.StepApp
 import com.step.service.StepTrackingService
 import com.step.service.WalkSessionService
 import com.step.service.WatchdogWorker
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
 object TrackingStarter {
@@ -27,6 +29,16 @@ object TrackingStarter {
             // Background start was refused; the watchdog still records steps from the hardware counter.
         }
         scheduleWatchdog(context)
+    }
+
+    suspend fun startIfEnabled(context: Context) {
+        if (!hasPermission(context)) return
+        val enabled = (context.applicationContext as StepApp).container.profiles.stepNotification.first()
+        if (enabled) start(context) else scheduleWatchdog(context)
+    }
+
+    fun stop(context: Context) {
+        context.stopService(Intent(context, StepTrackingService::class.java))
     }
 
     fun hasLocationPermission(context: Context): Boolean =

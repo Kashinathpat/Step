@@ -55,6 +55,8 @@ class HealthCardTest {
     private val profileChanges = mutableListOf<Profile>()
     private var widgetOptions = WidgetOptions()
     private val widgetChanges = mutableListOf<WidgetOptions>()
+    private var stepNotification = true
+    private val notificationChanges = mutableListOf<Boolean>()
 
     private fun show(state: HealthUiState) = rule.setContent {
         StepTheme() {
@@ -64,6 +66,8 @@ class HealthCardTest {
                 wallpaperAvailable = wallpaper,
                 widgetOptions = widgetOptions,
                 onWidgetOptionsChange = { widgetChanges += it },
+                stepNotification = stepNotification,
+                onStepNotificationChange = { notificationChanges += it },
                 profile = profile,
                 onChange = { profileChanges += it },
                 calibration = calibration,
@@ -325,6 +329,28 @@ class HealthCardTest {
         assertEquals(Sex.FEMALE, profileChanges.last().sex)
         rule.onNodeWithContentDescription("Daily goal").performSemanticsAction(SemanticsActions.SetProgress) { it(12_000f) }
         assertEquals(12_000, profileChanges.last().dailyGoal)
+    }
+
+    @Test
+    fun notificationSwitchIsShownAndToggled() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Notification").assertIsDisplayed()
+        rule.onNodeWithText("Step notification").performClick()
+        assertEquals(false, notificationChanges.last())
+    }
+
+    @Test
+    fun offNotificationSwitchTurnsBackOn() {
+        stepNotification = false
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Step notification").performClick()
+        assertEquals(true, notificationChanges.last())
+    }
+
+    @Test
+    fun notificationSwitchExplainsWhatOffMeans() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Today's steps in the notification shade. Off stops the always-on step service; your phone still counts steps and catches up when you open Step.").assertIsDisplayed()
     }
 
     @Test

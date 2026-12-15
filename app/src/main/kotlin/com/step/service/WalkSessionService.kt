@@ -1,29 +1,33 @@
 package com.step.service
 
-import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
-import com.step.MainActivity
 import com.step.R
 import com.step.StepApp
-import com.step.domain.Formatters
+import com.step.domain.Appearance
+import com.step.notification.WalkNotificationBuilder
 import com.step.walk.WalkState
+import com.step.widget.WidgetPalettes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 class WalkSessionService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val builder by lazy { WalkNotificationBuilder(this) }
+    private val appearance = MutableStateFlow(Appearance())
     private lateinit var notifications: NotificationManager
+
+    private val recorder get() = (application as StepApp).container.walkRecorder
 
     override fun onCreate() {
         super.onCreate()
@@ -31,9 +35,10 @@ class WalkSessionService : Service() {
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.channel_walk), NotificationManager.IMPORTANCE_LOW)
         )
-        startForeground(NOTIFICATION_ID, build(null), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        startForeground(NOTIFICATION_ID, builder.placeholder(CHANNEL_ID, palette(Appearance())), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
 
-        val recorder = (application as StepApp).container.walkRecorder
+        val container = (application as StepApp).container
+        scope.launch { container.profiles.appearance.collect { appearance.value = it } }
         scope.launch {
             val started = withTimeoutOrNull(START_GRACE_MILLIS) { recorder.state.first { it is WalkState.Active } }
             if (started == null) {
@@ -42,14 +47,21 @@ class WalkSessionService : Service() {
             }
             recorder.state.collect { state ->
                 when (state) {
-                    is WalkState.Active -> notifications.notify(NOTIFICATION_ID, build(state))
+                    is WalkState.Active -> notifications.notify(NOTIFICATION_ID, builder.build(CHANNEL_ID, state, palette(appearance.value)))
                     WalkState.Idle -> stopSelf()
                 }
             }
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_NOT_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_PAUSE -> recorder.pause()
+            ACTION_RESUME -> recorder.resume()
+            ACTION_STOP -> scope.launch { recorder.stop() }
+        }
+        return START_NOT_STICKY
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -58,32 +70,14 @@ class WalkSessionService : Service() {
         super.onDestroy()
     }
 
-    private fun build(state: WalkState.Active?): Notification {
-        val open = PendingIntent.getActivity(
-            this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        )
-        val builder = Notification.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_step)
-            .setContentIntent(open)
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setCategory(Notification.CATEGORY_STATUS)
-        if (state == null || !state.hasFix) {
-            builder.setContentTitle(getString(R.string.walk_waiting))
-        } else if (state.snapshot.paused) {
-            builder.setContentTitle(getString(R.string.walk_paused_title, Formatters.kilometers(state.snapshot.distanceMeters)))
-                .setContentText(getString(R.string.walk_paused_text, Formatters.clock(state.snapshot.elapsedMillis)))
-        } else {
-            val snapshot = state.snapshot
-            builder.setContentTitle(getString(R.string.walk_title, Formatters.kilometers(snapshot.distanceMeters)))
-                .setContentText(getString(R.string.walk_text, Formatters.clock(snapshot.elapsedMillis), Formatters.pace(snapshot.averagePaceMillisPerKm)))
-        }
-        return builder.build()
-    }
+    private fun palette(appearance: Appearance) = WidgetPalettes.forNotification(this, appearance)
 
-    private companion object {
-        const val CHANNEL_ID = "walk"
-        const val NOTIFICATION_ID = 2
-        const val START_GRACE_MILLIS = 5_000L
+    companion object {
+        const val ACTION_PAUSE = "com.step.action.WALK_PAUSE"
+        const val ACTION_RESUME = "com.step.action.WALK_RESUME"
+        const val ACTION_STOP = "com.step.action.WALK_STOP"
+        private const val CHANNEL_ID = "walk"
+        private const val NOTIFICATION_ID = 2
+        private const val START_GRACE_MILLIS = 5_000L
     }
 }

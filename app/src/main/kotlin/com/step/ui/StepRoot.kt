@@ -65,12 +65,14 @@ fun StepRoot(
     permissionGranted: Boolean,
     onRequestPermission: () -> Unit,
     onOnboardingFinished: () -> Unit,
+    openTodayRequest: Boolean = false,
+    onOpenTodayHandled: () -> Unit = {},
 ) {
     val onboarded by container.profiles.onboarded.collectAsStateWithLifecycle(initialValue = null)
     when (onboarded) {
         null -> Box(Modifier.fillMaxSize())
         false -> OnboardingRoute(container, permissionGranted, onRequestPermission, onOnboardingFinished)
-        true -> MainShell(container, permissionGranted, onRequestPermission)
+        true -> MainShell(container, permissionGranted, onRequestPermission, openTodayRequest, onOpenTodayHandled)
     }
 }
 
@@ -111,11 +113,26 @@ private fun OnboardingRoute(
 }
 
 @Composable
-private fun MainShell(container: AppContainer, permissionGranted: Boolean, onRequestPermission: () -> Unit) {
+private fun MainShell(
+    container: AppContainer,
+    permissionGranted: Boolean,
+    onRequestPermission: () -> Unit,
+    openTodayRequest: Boolean,
+    onOpenTodayHandled: () -> Unit,
+) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var detailOpen by rememberSaveable { mutableStateOf(false) }
     var walkSheet by rememberSaveable { mutableStateOf<Long?>(null) }
+    LaunchedEffect(openTodayRequest) {
+        if (openTodayRequest) {
+            tab = Tab.Today
+            settingsOpen = false
+            detailOpen = false
+            walkSheet = null
+            onOpenTodayHandled()
+        }
+    }
     var lastSheet by remember { mutableStateOf(0L) }
     walkSheet?.let { lastSheet = it }
     val walk by container.walkRecorder.state.collectAsStateWithLifecycle()
@@ -264,6 +281,7 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
     val miuiState by miui.state.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val widgetOptions by viewModel.widgetOptions.collectAsStateWithLifecycle()
+    val stepNotification by viewModel.stepNotification.collectAsStateWithLifecycle()
     val healthState by health.state.collectAsStateWithLifecycle()
     profile?.let {
         SettingsContent(
@@ -272,6 +290,8 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
             wallpaperAvailable = wallpaperColorsAvailable(),
             widgetOptions = widgetOptions,
             onWidgetOptionsChange = viewModel::setWidgetOptions,
+            stepNotification = stepNotification,
+            onStepNotificationChange = viewModel::setStepNotification,
             profile = it,
             onChange = viewModel::update,
             calibration = calibration,

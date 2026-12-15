@@ -64,6 +64,8 @@ fun SettingsContent(
     wallpaperAvailable: Boolean,
     widgetOptions: WidgetOptions,
     onWidgetOptionsChange: (WidgetOptions) -> Unit,
+    stepNotification: Boolean,
+    onStepNotificationChange: (Boolean) -> Unit,
     profile: Profile,
     onChange: (Profile) -> Unit,
     calibration: CalibrationInfo,
@@ -84,6 +86,14 @@ fun SettingsContent(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         SectionCard("Appearance") { AppearanceSection(appearance, onAppearanceChange, wallpaperAvailable) }
+        SectionCard("Notification") {
+            SwitchRow(
+                "Step notification",
+                "Today's steps in the notification shade. Off stops the always-on step service; your phone still counts steps and catches up when you open Step.",
+                stepNotification,
+                onStepNotificationChange,
+            )
+        }
         SectionCard("Home screen widget") { WidgetSection(widgetOptions, onWidgetOptionsChange) }
         SectionCard("You") {
             GoalControl(profile.dailyGoal, { onChange(profile.copy(dailyGoal = it)) })

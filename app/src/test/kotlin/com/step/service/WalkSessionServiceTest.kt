@@ -42,6 +42,10 @@ class WalkSessionServiceTest {
     @get:Rule
     val folder = TemporaryFolder()
 
+    private companion object {
+        const val SERVICE_GRACE_MILLIS = 5_000L
+    }
+
     private val app = ApplicationProvider.getApplicationContext<Application>() as StepApp
     private lateinit var db: StepDatabase
     private lateinit var scope: CoroutineScope
@@ -69,8 +73,8 @@ class WalkSessionServiceTest {
         db.close()
     }
 
-    private fun waitUntil(condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 5_000
+    private fun waitUntil(timeoutMillis: Long = 5_000, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMillis
         while (!condition() && System.currentTimeMillis() < deadline) {
             ShadowLooper.idleMainLooper()
             Thread.sleep(10)
@@ -100,5 +104,46 @@ class WalkSessionServiceTest {
     fun staysUpBrieflyWhileWaitingForWalkToStart() {
         val service = Robolectric.buildService(WalkSessionService::class.java).create().get()
         assertFalse(shadowOf(service).isStoppedBySelf)
+    }
+
+    private fun startWithAction(action: String) {
+        recorder.start()
+        Robolectric.buildService(WalkSessionService::class.java, android.content.Intent(app, WalkSessionService::class.java).setAction(action))
+            .create().startCommand(0, 1)
+    }
+
+    private fun paused() = (recorder.state.value as com.step.walk.WalkState.Active).snapshot.paused
+
+    @Test
+    fun pauseActionPausesTheWalk() {
+        startWithAction(WalkSessionService.ACTION_PAUSE)
+        waitUntil { recorder.state.value is com.step.walk.WalkState.Active && paused() }
+    }
+
+    @Test
+    fun resumeActionResumesAPausedWalk() {
+        recorder.start()
+        recorder.pause()
+        startWithAction(WalkSessionService.ACTION_RESUME)
+        waitUntil { recorder.state.value is com.step.walk.WalkState.Active && !paused() }
+    }
+
+    @Test
+    fun stopActionEndsTheWalkAndTheService() {
+        recorder.start()
+        val controller = Robolectric.buildService(
+            WalkSessionService::class.java,
+            android.content.Intent(app, WalkSessionService::class.java).setAction(WalkSessionService.ACTION_STOP),
+        ).create()
+        controller.startCommand(0, 1)
+        waitUntil { recorder.state.value == com.step.walk.WalkState.Idle }
+        waitUntil(timeoutMillis = SERVICE_GRACE_MILLIS * 2) { shadowOf(controller.get()).isStoppedBySelf }
+    }
+
+    @Test
+    fun anUnknownActionChangesNothing() {
+        startWithAction("com.step.action.UNKNOWN")
+        waitUntil { recorder.state.value is com.step.walk.WalkState.Active }
+        assertFalse(paused())
     }
 }

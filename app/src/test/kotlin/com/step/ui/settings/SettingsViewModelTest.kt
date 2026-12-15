@@ -104,4 +104,11 @@ class SettingsViewModelTest {
         val saved = await { viewModel.widgetOptions.first { !it.pulseStrip } }
         assertEquals(false, saved.pulseStrip)
     }
+
+    @Test
+    fun stepNotificationIsSavedAndObserved() = runTest {
+        assertEquals(true, await { viewModel.stepNotification.first() })
+        viewModel.setStepNotification(false)
+        assertEquals(false, await { viewModel.stepNotification.first { !it } })
+    }
 }

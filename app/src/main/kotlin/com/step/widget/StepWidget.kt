@@ -1,7 +1,6 @@
 package com.step.widget
 
 import android.content.Context
-import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -81,7 +80,7 @@ fun StepWidgetContent(data: TodaySummary, palette: WidgetPalette, options: Widge
         modifier = GlanceModifier
             .fillMaxSize()
             .appWidgetBackground()
-            .clickable(actionStartActivity(openToday(context))),
+            .clickable(actionStartActivity(MainActivity.openTodayIntent(context))),
     ) {
         Image(
             provider = ImageProvider(background),
@@ -96,11 +95,6 @@ fun StepWidgetContent(data: TodaySummary, palette: WidgetPalette, options: Widge
             WidgetLayout.OVERVIEW -> Overview(data, palette, size, density)
         }
     }
-}
-
-private fun openToday(context: Context) = Intent(context, MainActivity::class.java).apply {
-    action = Intent.ACTION_MAIN
-    addCategory(Intent.CATEGORY_LAUNCHER)
 }
 
 private fun color(value: Int) = ColorProvider(Color(value))

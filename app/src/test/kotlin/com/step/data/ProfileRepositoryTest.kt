@@ -114,6 +114,25 @@ class ProfileRepositoryTest {
     }
 
     @Test
+    fun stepNotificationDefaultsToOnAndRoundTrips() = runTest {
+        val repo = tempProfileRepository(folder.root)
+        assertEquals(true, repo.stepNotification.first())
+        repo.setStepNotification(false)
+        assertEquals(false, repo.stepNotification.first())
+        repo.setStepNotification(true)
+        assertEquals(true, repo.stepNotification.first())
+    }
+
+    @Test
+    fun stepNotificationStaysApartFromTheOtherSettings() = runTest {
+        val repo = tempProfileRepository(folder.root)
+        repo.setWidgetOptions(WidgetOptions(pulseStrip = false))
+        repo.setStepNotification(false)
+        assertEquals(WidgetOptions(pulseStrip = false), repo.widgetOptions.first())
+        assertEquals(Profile(), repo.current())
+    }
+
+    @Test
     fun dailyGoalFollowsTheProfile() = runTest {
         val repo = tempProfileRepository(folder.root)
         assertEquals(Profile().dailyGoal, repo.dailyGoal.first())
