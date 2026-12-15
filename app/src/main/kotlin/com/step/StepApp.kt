@@ -7,7 +7,6 @@ import com.step.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class StepApp : Application() {
@@ -19,8 +18,7 @@ class StepApp : Application() {
         super.onCreate()
         container = AppContainer.create(this)
         val profiles = container.profiles
-        val goal = profiles.profile.map { it.dailyGoal }
-        WidgetRefresher(profiles.appearance, goal, profiles.widgetOptions, appScope) {
+        WidgetRefresher(profiles.appearance, profiles.dailyGoal, profiles.widgetOptions, appScope) {
             WidgetUpdater.forceUpdate(this)
         }.start()
     }

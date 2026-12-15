@@ -10,6 +10,8 @@ object Formatters {
     fun kilometers(meters: Double, locale: Locale = Locale.getDefault()): String =
         String.format(locale, "%.2f", meters / 1000)
 
+    fun goalShort(goal: Int): String = if (goal % 1000 == 0) "${goal / 1000}k" else steps(goal)
+
     fun duration(millis: Long): String {
         val totalMinutes = millis / 60_000
         val hours = totalMinutes / 60

@@ -112,4 +112,12 @@ class ProfileRepositoryTest {
         assertEquals(Accent.TEAL, repo.appearance.first().accent)
         assertEquals(Profile(), repo.current())
     }
+
+    @Test
+    fun dailyGoalFollowsTheProfile() = runTest {
+        val repo = tempProfileRepository(folder.root)
+        assertEquals(Profile().dailyGoal, repo.dailyGoal.first())
+        repo.save(Profile(dailyGoal = 12_500))
+        assertEquals(12_500, repo.dailyGoal.first())
+    }
 }

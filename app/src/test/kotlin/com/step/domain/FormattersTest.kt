@@ -17,6 +17,13 @@ class FormattersTest {
     }
 
     @Test
+    fun goalShortUsesKForRoundThousands() {
+        assertEquals("10k", Formatters.goalShort(10_000))
+        assertEquals("8k", Formatters.goalShort(8_000))
+        assertEquals("8,500", Formatters.goalShort(8_500))
+    }
+
+    @Test
     fun durationFormats() {
         assertEquals("0m", Formatters.duration(59_000))
         assertEquals("42m", Formatters.duration(42 * 60_000L))

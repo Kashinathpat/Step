@@ -19,6 +19,7 @@ import com.step.domain.Sex
 import com.step.domain.ThemeMode
 import com.step.domain.WidgetOptions
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -43,6 +44,8 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
     val lastHealthSync: Flow<Long?> = store.data.map { it[LAST_HEALTH_SYNC] }
 
     val lastMiuiSync: Flow<Long?> = store.data.map { it[LAST_MIUI_SYNC] }
+
+    val dailyGoal: Flow<Int> = profile.map { it.dailyGoal }.distinctUntilChanged()
 
     val appearance: Flow<Appearance> = store.data.map { prefs ->
         Appearance(

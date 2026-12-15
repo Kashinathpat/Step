@@ -22,12 +22,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.step.domain.peakIndex
 import com.step.ui.theme.card
 
 @Composable
 fun HourlyCard(hourly: List<Int>, defaultHour: Int?) {
     var selected by rememberSaveable { mutableIntStateOf(-1) }
-    val pick = (if (selected >= 0) selected else defaultHour ?: EqualizerMath.peakIndex(hourly) ?: 0).coerceIn(0, hourly.lastIndex)
+    val pick = (if (selected >= 0) selected else defaultHour ?: hourly.peakIndex() ?: 0).coerceIn(0, hourly.lastIndex)
     SectionCard(title = "Steps by hour") {
         Text(
             EqualizerMath.callout(pick, hourly.getOrElse(pick) { 0 }),

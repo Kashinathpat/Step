@@ -1,6 +1,7 @@
 package com.step.widget
 
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -32,9 +33,16 @@ class WidgetPalette(
     val waveOver2: Int,
     val waveOverCrest: Int,
     val pillGlass: Int,
-)
+) {
+    fun progressContainer(overGoal: Boolean) = if (overGoal) secondaryContainer else primaryContainer
+
+    fun onProgressContainer(overGoal: Boolean) = if (overGoal) onSecondaryContainer else onPrimaryContainer
+}
 
 object WidgetPalettes {
+    fun isSystemNight(context: Context): Boolean =
+        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
     fun resolve(context: Context, appearance: Appearance, systemNight: Boolean): WidgetPalette {
         val dark = appearance.theme.isDark(systemNight)
         return when (appearance.accent) {

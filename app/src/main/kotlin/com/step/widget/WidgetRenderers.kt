@@ -7,6 +7,7 @@ import android.graphics.Path
 import android.graphics.RectF
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withClip
+import com.step.domain.peakIndex
 import com.step.ui.components.charts.ChartAxisMath
 import kotlin.math.cos
 import kotlin.math.max
@@ -153,7 +154,7 @@ object PulseRenderer {
         canvas.scale(density, density)
         val w = widthPx / density
         val h = heightPx / density
-        val peak = peakIndex(values)
+        val peak = values.peakIndex()
         val top = (values.maxOrNull() ?: 0).coerceAtLeast(1)
         val slot = w / values.size
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -203,7 +204,7 @@ object PulseRenderer {
             canvas.drawLine(left, y, w, y, grid)
             canvas.drawText(ChartAxisMath.label(tick), left - CHART_GUTTER_GAP, y + CHART_TEXT * 0.35f, text)
         }
-        val peak = peakIndex(values)
+        val peak = values.peakIndex()
         val slot = (w - left) / values.size
         val barWidth = slot - CHART_BAR_GAP
         val bar = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -225,8 +226,6 @@ object PulseRenderer {
         }
         return bitmap
     }
-
-    fun peakIndex(values: List<Int>): Int? = values.indices.maxByOrNull { values[it] }?.takeIf { values[it] > 0 }
 
     fun bucket(hourly: List<Int>, count: Int): List<Int> {
         if (count <= 0 || hourly.isEmpty()) return emptyList()

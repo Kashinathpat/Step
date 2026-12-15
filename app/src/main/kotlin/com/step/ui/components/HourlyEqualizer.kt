@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.step.domain.Formatters
+import com.step.domain.peakIndex
 import com.step.ui.components.charts.BarChartMath
 import com.step.ui.components.charts.ChartAxisMath
 import com.step.ui.components.charts.drawYAxis
@@ -42,8 +43,6 @@ object EqualizerMath {
 
     fun heightFraction(value: Int, scaleMax: Int): Float =
         if (value <= 0) MIN_FRACTION else max(MIN_VISIBLE_FRACTION, value.toFloat() / scaleMax).coerceAtMost(1f)
-
-    fun peakIndex(values: List<Int>): Int? = values.indices.maxByOrNull { values[it] }?.takeIf { values[it] > 0 }
 
     fun magnet(index: Int, selected: Int, dragging: Boolean): Float {
         val distance = abs(index - selected)
@@ -72,7 +71,7 @@ fun HourlyEqualizer(
     val count = values.size
     val axis = ChartAxisMath.axis(EqualizerMath.scaleMax(values).toFloat())
     val gutter = rememberYGutter()
-    val peak = EqualizerMath.peakIndex(values)
+    val peak = values.peakIndex()
     val heights = List(count) { i ->
         animateFloatAsState(EqualizerMath.heightFraction(values[i], axis.top.roundToInt()), motion.defaultSpatialSpec(), label = "bar").value
     }

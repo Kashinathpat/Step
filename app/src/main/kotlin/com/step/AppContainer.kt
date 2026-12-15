@@ -5,6 +5,7 @@ import com.step.data.ProfileRepository
 import com.step.data.StepDatabase
 import com.step.data.StepRepository
 import com.step.data.WalkRepository
+import com.step.domain.TodaySummary
 import com.step.healthconnect.AndroidHealthDataSource
 import com.step.healthconnect.HealthConnectSync
 import com.step.miui.AndroidMiuiStepSource
@@ -18,6 +19,8 @@ import com.step.walk.WalkRecorder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 
 class AppContainer(
     val profiles: ProfileRepository,
@@ -30,6 +33,11 @@ class AppContainer(
     val strideCalibration: StrideCalibrationUpdater,
     val miuiSync: MiuiStepSync,
 ) {
+    fun todaySummary(): Flow<TodaySummary> =
+        combine(steps.observeToday(), steps.observeTodayHourly(), profiles.dailyGoal) { stats, hourly, goal ->
+            TodaySummary.from(stats, goal, hourly)
+        }
+
     companion object {
         fun create(context: Context): AppContainer {
             val db = StepDatabase.create(context)

@@ -8,9 +8,11 @@ import androidx.glance.testing.unit.hasContentDescription
 import androidx.glance.testing.unit.hasText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.step.domain.peakIndex
 import com.step.domain.Accent
 import com.step.domain.Appearance
 import com.step.domain.DayStats
+import com.step.domain.TodaySummary
 import com.step.domain.ThemeMode
 import com.step.domain.WidgetOptions
 import kotlinx.coroutines.CoroutineScope
@@ -29,12 +31,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 
-class WidgetDataTest {
+class TodaySummaryTest {
     private val hourly = List(24) { if (it == 18) 1_120 else if (it == 7) 560 else 0 }
 
     @Test
     fun buildsFromDayStats() {
-        val data = WidgetData.from(DayStats(6_543, 4_900.0, 151.7, 3_480_000, emptyList()), 8_000, hourly)
+        val data = TodaySummary.from(DayStats(6_543, 4_900.0, 151.7, 3_480_000, emptyList()), 8_000, hourly)
         assertEquals(6_543, data.steps)
         assertEquals(8_000, data.goal)
         assertEquals(4_900.0, data.distanceMeters, 0.0)
@@ -46,44 +48,44 @@ class WidgetDataTest {
 
     @Test
     fun progressIsClampedAndSafe() {
-        assertEquals(1f, WidgetData(12_000, 8_000, 0.0, 0.0).progress, 0f)
-        assertEquals(0f, WidgetData(100, 0, 0.0, 0.0).progress, 0f)
-        assertEquals(0f, WidgetData.EMPTY.progress, 0f)
+        assertEquals(1f, TodaySummary(12_000, 8_000, 0.0, 0.0).progress, 0f)
+        assertEquals(0f, TodaySummary(100, 0, 0.0, 0.0).progress, 0f)
+        assertEquals(0f, TodaySummary.EMPTY.progress, 0f)
     }
 
     @Test
     fun overflowIsTheShareBeyondTheGoal() {
-        assertEquals(0f, WidgetData(7_999, 8_000, 0.0, 0.0).overflow, 0f)
-        assertEquals(0.5f, WidgetData(12_000, 8_000, 0.0, 0.0).overflow, 0.001f)
-        assertEquals(1f, WidgetData(30_000, 8_000, 0.0, 0.0).overflow, 0f)
-        assertEquals(0f, WidgetData(100, 0, 0.0, 0.0).overflow, 0f)
+        assertEquals(0f, TodaySummary(7_999, 8_000, 0.0, 0.0).overflow, 0f)
+        assertEquals(0.5f, TodaySummary(12_000, 8_000, 0.0, 0.0).overflow, 0.001f)
+        assertEquals(1f, TodaySummary(30_000, 8_000, 0.0, 0.0).overflow, 0f)
+        assertEquals(0f, TodaySummary(100, 0, 0.0, 0.0).overflow, 0f)
     }
 
     @Test
     fun overflowStepsCountOnlyWhatIsOverTheGoal() {
-        assertEquals(0, WidgetData(7_999, 8_000, 0.0, 0.0).overflowSteps)
-        assertEquals(3_500, WidgetData(11_500, 8_000, 0.0, 0.0).overflowSteps)
-        assertEquals(0, WidgetData(500, 0, 0.0, 0.0).overflowSteps)
+        assertEquals(0, TodaySummary(7_999, 8_000, 0.0, 0.0).overflowSteps)
+        assertEquals(3_500, TodaySummary(11_500, 8_000, 0.0, 0.0).overflowSteps)
+        assertEquals(0, TodaySummary(500, 0, 0.0, 0.0).overflowSteps)
     }
 
     @Test
     fun percentIsNotCapped() {
-        assertEquals(81, WidgetData(6_543, 8_000, 0.0, 0.0).percent)
-        assertEquals(150, WidgetData(12_000, 8_000, 0.0, 0.0).percent)
-        assertEquals(0, WidgetData(100, 0, 0.0, 0.0).percent)
+        assertEquals(81, TodaySummary(6_543, 8_000, 0.0, 0.0).percent)
+        assertEquals(150, TodaySummary(12_000, 8_000, 0.0, 0.0).percent)
+        assertEquals(0, TodaySummary(100, 0, 0.0, 0.0).percent)
     }
 
     @Test
     fun goalIsReachedAtExactlyTheGoal() {
-        assertFalse(WidgetData(7_999, 8_000, 0.0, 0.0).reached)
-        assertTrue(WidgetData(8_000, 8_000, 0.0, 0.0).reached)
-        assertFalse(WidgetData(5, 0, 0.0, 0.0).reached)
+        assertFalse(TodaySummary(7_999, 8_000, 0.0, 0.0).reached)
+        assertTrue(TodaySummary(8_000, 8_000, 0.0, 0.0).reached)
+        assertFalse(TodaySummary(5, 0, 0.0, 0.0).reached)
     }
 
     @Test
     fun peakHourIsTheBusiestHour() {
-        assertEquals(18, WidgetData(1, 8_000, 0.0, 0.0, hourly = hourly).peakHour)
-        assertNull(WidgetData.EMPTY.peakHour)
+        assertEquals(18, TodaySummary(1, 8_000, 0.0, 0.0, hourly = hourly).peakHour)
+        assertNull(TodaySummary.EMPTY.peakHour)
     }
 
     @Test
@@ -316,8 +318,8 @@ class RendererTest {
 class PulseMathTest {
     @Test
     fun peakIsTheLargestPositiveBucket() {
-        assertNull(PulseRenderer.peakIndex(List(12) { 0 }))
-        assertEquals(3, PulseRenderer.peakIndex(listOf(0, 4, 2, 9, 1)))
+        assertNull(List(12) { 0 }.peakIndex())
+        assertEquals(3, listOf(0, 4, 2, 9, 1).peakIndex())
     }
 
     @Test
@@ -341,8 +343,8 @@ class StepWidgetContentTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val palette = WidgetPalettes.resolve(context, Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true)
     private val hourly = List(24) { if (it == 18) 1_120 else if (it == 7) 560 else 0 }
-    private val data = WidgetData(6_407, 10_000, 4_340.0, 224.4, 3_480_000, hourly)
-    private val over = WidgetData(13_500, 10_000, 9_100.0, 480.0, 7_200_000, hourly)
+    private val data = TodaySummary(6_407, 10_000, 4_340.0, 224.4, 3_480_000, hourly)
+    private val over = TodaySummary(13_500, 10_000, 9_100.0, 480.0, 7_200_000, hourly)
 
     private val pocket = DpSize(156.dp, 156.dp)
     private val pill = DpSize(328.dp, 72.dp)
@@ -350,7 +352,7 @@ class StepWidgetContentTest {
     private val compact = DpSize(155.dp, 78.dp)
     private val overview = DpSize(328.dp, 236.dp)
 
-    private fun run(size: DpSize, content: WidgetData, options: WidgetOptions = WidgetOptions(), check: androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest.() -> Unit) = runTest {
+    private fun run(size: DpSize, content: TodaySummary, options: WidgetOptions = WidgetOptions(), check: androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest.() -> Unit) = runTest {
         runGlanceAppWidgetUnitTest {
             setContext(context)
             setAppWidgetSize(size)
@@ -446,7 +448,7 @@ class StepWidgetContentTest {
     }
 
     @Test
-    fun overviewWithoutStepsHasNoPeak() = run(overview, WidgetData.EMPTY) {
+    fun overviewWithoutStepsHasNoPeak() = run(overview, TodaySummary.EMPTY) {
         onNode(hasText("Peak 18:00")).assertDoesNotExist()
         onNode(hasText("Steps by hour")).assertExists()
     }
@@ -457,7 +459,7 @@ class StepWidgetContentTest {
     }
 
     @Test
-    fun emptyDayStillRenders() = run(horizon, WidgetData.EMPTY) {
+    fun emptyDayStillRenders() = run(horizon, TodaySummary.EMPTY) {
         onNode(hasText("0%")).assertExists()
         onNode(hasText("0.00 km")).assertExists()
         onNode(hasText("0 kcal")).assertExists()

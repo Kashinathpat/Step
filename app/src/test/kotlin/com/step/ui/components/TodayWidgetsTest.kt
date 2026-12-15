@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.domain.Split
 import com.step.ui.components.charts.ChartGutter
+import com.step.domain.peakIndex
 import com.step.ui.theme.StepTheme
 import com.step.ui.today.LiquidHero
 import org.junit.Assert.assertEquals
@@ -49,8 +50,8 @@ class EqualizerMathTest {
 
     @Test
     fun peakIsTheLargestPositiveHour() {
-        assertNull(EqualizerMath.peakIndex(List(24) { 0 }))
-        assertEquals(18, EqualizerMath.peakIndex(List(24) { if (it == 18) 1_390 else 100 }))
+        assertNull(List(24) { 0 }.peakIndex())
+        assertEquals(18, List(24) { if (it == 18) 1_390 else 100 }.peakIndex())
     }
 
     @Test
