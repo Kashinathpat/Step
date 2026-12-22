@@ -424,16 +424,18 @@ class WalkRecorderTest {
     }
 
     private suspend fun walkUntilDrafted() {
+        profiles.setAutoPause(false)
         recorder = newRecorder()
         recorder.start()
         awaitSubscribers()
         sensor.events.emit(reading(1_000))
         for (s in 0..150) location.events.emit(fix(s, 1.4 * s))
         awaitDraft { it.points.isNotEmpty() }
-        for (s in 151..300) location.events.emit(fix(s, 1.4 * s))
+        // The last fix has its own accuracy, which shows when all of them have been handled.
+        for (s in 151..300) location.events.emit(fix(s, 1.4 * s, accuracy = if (s == 300) 6f else 5f))
         sensor.events.emit(reading(1_500))
         now = base + 300_000
-        val live = awaitActive { it.steps == 500 && it.snapshot.distanceMeters > 400.0 && it.snapshot.elapsedMillis == 300_000L }
+        val live = awaitActive { it.steps == 500 && it.snapshot.accuracyMeters == 6 && it.snapshot.elapsedMillis == 300_000L }
         awaitDraft { it.steps == 500 && it.endMillis == base + 300_000 && it.points.size == live.snapshot.route.size }
     }
 

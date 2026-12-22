@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -15,6 +16,7 @@ import com.step.StepApp
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
 import com.step.data.memoryProfileRepository
+import com.step.domain.Calibration
 import com.step.domain.TrackPoint
 import com.step.testContainer
 import com.step.ui.theme.StepTheme
@@ -100,6 +102,22 @@ class StepRootLaunchTest {
         rule.onNodeWithText("View").performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Back")).fetchSemanticsNodes().isNotEmpty() }
         rule.waitUntil(5_000) { app.container.walkRecorder.recoveredWalk.value == null }
+    }
+
+    @Test
+    fun undoBringsBackTheStrideCalibrationAfterAReset() {
+        val learned = Calibration(0.93f, 0.002f)
+        runBlocking { app.container.profiles.setCalibration(learned) }
+        fun saved() = runBlocking { app.container.profiles.current() }.let { Calibration(it.strideCalibration, it.strideSlope) }
+        rule.setContent { StepTheme { StepRoot(app.container, true, {}, {}) } }
+        waitForToday()
+        rule.onNodeWithContentDescription("Settings").performClick()
+        waitForText("Reset")
+        rule.onNodeWithText("Reset").performScrollTo().performClick()
+        waitForText("Stride calibration reset")
+        assertEquals(Calibration.NEUTRAL, saved())
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitUntil(5_000) { saved() == learned }
     }
 
     private fun waitForText(text: String) = rule.waitUntil(5_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
