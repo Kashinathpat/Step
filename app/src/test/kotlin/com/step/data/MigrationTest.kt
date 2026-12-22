@@ -41,7 +41,7 @@ class MigrationTest {
     fun migrationFromOneToTwoKeepsDataAndAddsHealthTable() = runTest {
         createDatabase("migration.db", 1)
         val db = Room.databaseBuilder(context, StepDatabase::class.java, "migration.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         assertEquals(42, db.stepDao().observeMinutes(0, 120_000).first().single().steps)
@@ -57,7 +57,7 @@ class MigrationTest {
     fun migrationFromTwoToThreeAddsWalkTables() = runTest {
         createDatabase("migration23.db", 2)
         val db = Room.databaseBuilder(context, StepDatabase::class.java, "migration23.db")
-            .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         assertEquals(42, db.stepDao().observeMinutes(0, 120_000).first().single().steps)
@@ -74,12 +74,28 @@ class MigrationTest {
     fun migrationFromThreeToFourAddsXiaomiTable() = runTest {
         createDatabase("migration34.db", 3)
         val db = Room.databaseBuilder(context, StepDatabase::class.java, "migration34.db")
-            .addMigrations(MIGRATION_3_4)
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
             .allowMainThreadQueries()
             .build()
         assertEquals(42, db.stepDao().observeMinutes(0, 120_000).first().single().steps)
         db.miuiDao().insertAll(listOf(MiuiHourEntity(3_600_000, 99)))
         assertEquals(99, db.miuiDao().observeHours(0, Long.MAX_VALUE).first().single().steps)
+        db.close()
+    }
+
+    @Test
+    fun migrationFromFourToFiveKeepsWalksAndAddsTheDraft() = runTest {
+        createDatabase("migration45.db", 4)
+        SQLiteDatabase.openDatabase(context.getDatabasePath("migration45.db").path, null, SQLiteDatabase.OPEN_READWRITE).use {
+            it.execSQL("INSERT INTO walk_session(startMillis, endMillis, distanceMeters, steps, movingMillis) VALUES (1, 2, 900.0, 1200, 5)")
+        }
+        val db = Room.databaseBuilder(context, StepDatabase::class.java, "migration45.db")
+            .addMigrations(MIGRATION_4_5)
+            .allowMainThreadQueries()
+            .build()
+        assertEquals(1200, db.walkDao().observeSessions().first().single().steps)
+        db.walkDao().putDraft(WalkDraftEntity(startMillis = 1, endMillis = 2, steps = 3))
+        assertEquals(3, db.walkDao().draft()!!.steps)
         db.close()
     }
 }

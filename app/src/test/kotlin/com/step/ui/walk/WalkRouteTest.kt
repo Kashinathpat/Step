@@ -171,7 +171,10 @@ class WalkRouteTest {
         show()
         rule.onNodeWithText("Start walk").performClick()
         rule.onNode(hasContentDescription("Hold to finish")).performTouchInput { down(center) }
-        rule.waitUntil(5_000) { tooShort == 1 }
+        rule.waitUntil(5_000) {
+            shadowOf(Looper.getMainLooper()).idle()
+            tooShort == 1
+        }
         assertEquals(WalkState.Idle, recorderState())
     }
 }

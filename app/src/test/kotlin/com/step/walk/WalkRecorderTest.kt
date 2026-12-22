@@ -5,6 +5,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.data.ProfileRepository
 import com.step.data.StepDatabase
+import com.step.data.WalkDao
+import com.step.data.WalkDraft
 import com.step.data.WalkRepository
 import com.step.data.inMemoryDb
 import com.step.data.memoryProfileRepository
@@ -16,8 +18,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -410,5 +414,83 @@ class WalkRecorderTest {
     fun theTargetTravelsWithTheWalk() = runTest {
         startMoving(WalkTarget.THREE_KM)
         assertEquals(WalkTarget.THREE_KM, awaitActive { true }.target)
+    }
+
+    private fun newRecorder(draftMillis: Long = 50) =
+        WalkRecorder(location, sensor, walks, profiles, StrideCalibrationUpdater(walks, profiles), scope, draftMillis) { now }
+
+    private suspend fun awaitDraft(predicate: (WalkDraft) -> Boolean) = withContext(Dispatchers.Default) {
+        withTimeout(10_000) { while (walks.draft()?.let(predicate) != true) delay(10) }
+    }
+
+    private suspend fun walkUntilDrafted() {
+        recorder = newRecorder()
+        recorder.start()
+        awaitSubscribers()
+        sensor.events.emit(reading(1_000))
+        for (s in 0..150) location.events.emit(fix(s, 1.4 * s))
+        awaitDraft { it.points.isNotEmpty() }
+        for (s in 151..300) location.events.emit(fix(s, 1.4 * s))
+        sensor.events.emit(reading(1_500))
+        now = base + 300_000
+        val live = awaitActive { it.steps == 500 && it.snapshot.distanceMeters > 400.0 && it.snapshot.elapsedMillis == 300_000L }
+        awaitDraft { it.steps == 500 && it.endMillis == base + 300_000 && it.points.size == live.snapshot.route.size }
+    }
+
+    private suspend fun killProcess() {
+        scope.coroutineContext.job.cancelAndJoin()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        recorder = newRecorder()
+    }
+
+    @Test
+    fun aWalkCutShortIsSavedOnTheNextStart() = runTest {
+        walkUntilDrafted()
+        val route = (recorder.state.value as WalkState.Active).snapshot.route
+        killProcess()
+        recorder.recoverLostWalk()
+        recorder.recoverLostWalk()
+        val session = walks.observeSessions().first().single()
+        assertEquals(500, session.steps)
+        assertEquals(base, session.startMillis)
+        assertEquals(base + 300_000, session.endMillis)
+        assertEquals(route, walks.points(session.id))
+        assertNull(walks.draft())
+    }
+
+    @Test
+    fun aNewWalkDoesNotReplaceOneCutShort() = runTest {
+        walkUntilDrafted()
+        killProcess()
+        recorder.start()
+        assertNull(recorder.stop())
+        assertEquals(500, walks.observeSessions().first().single().steps)
+    }
+
+    @Test
+    fun recoveringNeverEndsTheWalkBeingRecorded() = runTest {
+        walkUntilDrafted()
+        recorder.recoverLostWalk()
+        assertTrue(recorder.state.value is WalkState.Active)
+        assertEquals(0, walks.observeSessions().first().size)
+    }
+
+    @Test
+    fun stoppingSavesTheWalkOnceAndClearsItsDraft() = runTest {
+        walkUntilDrafted()
+        val id = recorder.stop()!!
+        killProcess()
+        recorder.recoverLostWalk()
+        assertEquals(id, walks.observeSessions().first().single().id)
+        assertNull(walks.draft())
+        assertEquals(0, walks.points(WalkDao.DRAFT_SESSION).size)
+    }
+
+    @Test
+    fun aCutShortWalkOfAFewMetersIsDiscarded() = runTest {
+        walks.saveDraft(base, base + 5_000, 4, emptyList())
+        recorder.recoverLostWalk()
+        assertEquals(0, walks.observeSessions().first().size)
+        assertNull(walks.draft())
     }
 }

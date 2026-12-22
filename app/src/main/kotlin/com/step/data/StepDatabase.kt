@@ -35,9 +35,18 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `walk_draft` (`id` INTEGER NOT NULL, `startMillis` INTEGER NOT NULL, " +
+                "`endMillis` INTEGER NOT NULL, `steps` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+        )
+    }
+}
+
 @Database(
-    entities = [MinuteBucketEntity::class, DailyOffsetEntity::class, CounterStateEntity::class, HcHourEntity::class, WalkSessionEntity::class, WalkPointEntity::class, MiuiHourEntity::class],
-    version = 4,
+    entities = [MinuteBucketEntity::class, DailyOffsetEntity::class, CounterStateEntity::class, HcHourEntity::class, WalkSessionEntity::class, WalkPointEntity::class, WalkDraftEntity::class, MiuiHourEntity::class],
+    version = 5,
     exportSchema = true,
 )
 abstract class StepDatabase : RoomDatabase() {
@@ -49,7 +58,7 @@ abstract class StepDatabase : RoomDatabase() {
     companion object {
         fun create(context: Context): StepDatabase =
             Room.databaseBuilder(context, StepDatabase::class.java, "step.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .build()
     }
 }

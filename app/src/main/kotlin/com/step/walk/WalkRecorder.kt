@@ -1,6 +1,8 @@
 package com.step.walk
 
+import android.database.sqlite.SQLiteException
 import com.step.data.ProfileRepository
+import com.step.data.WalkDraft
 import com.step.data.WalkRepository
 import com.step.data.WalkSessionEntity
 import com.step.domain.CounterReading
@@ -21,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 sealed interface WalkState {
@@ -44,12 +48,15 @@ class WalkRecorder(
     private val profiles: ProfileRepository,
     private val calibration: StrideCalibrationUpdater,
     private val scope: CoroutineScope,
+    private val draftMillis: Long = DRAFT_MILLIS,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Any()
     private val mutableState = MutableStateFlow<WalkState>(WalkState.Idle)
     val state: StateFlow<WalkState> = mutableState.asStateFlow()
 
+    private val draftMutex = Mutex()
+    private var recovered = false
     private var tracker: WalkTracker? = null
     private var jobs: List<Job> = emptyList()
     private var baseline: CounterReading? = null
@@ -65,7 +72,8 @@ class WalkRecorder(
 
     fun start(target: WalkTarget = WalkTarget.NONE): Boolean = synchronized(lock) {
         if (tracker != null) return false
-        tracker = WalkTracker(nowMillis())
+        val walk = WalkTracker(nowMillis())
+        tracker = walk
         baseline = null
         latest = null
         hasFix = false
@@ -77,6 +85,7 @@ class WalkRecorder(
         lastMovedMillis = nowMillis()
         publish()
         jobs = listOf(
+            scope.launch { keepDraft(walk) },
             scope.launch {
                 location.fixes().catch { }.collect { fix ->
                     synchronized(lock) {
@@ -174,39 +183,76 @@ class WalkRecorder(
     }
 
     suspend fun stop(): Long? {
-        val finished: Triple<WalkTracker, Int, Long>
+        val finished: WalkDraft
         synchronized(lock) {
             val current = tracker ?: return null
             jobs.forEach { it.cancel() }
             jobs = emptyList()
             tracker = null
-            finished = Triple(current, stepsNow(), current.startMillis + current.activeMillis(nowMillis()))
+            finished = WalkDraft(current.startMillis, endMillis(current), stepsNow(), current.track)
             mutableState.value = WalkState.Idle
         }
-        val (walk, steps, endMillis) = finished
-        val track = walk.track
-        val distance = track.lastOrNull()?.distanceMeters ?: 0.0
-        if (distance < MIN_SAVED_METERS) return null
-
         return withContext(NonCancellable) {
-            val moving = WalkMath.movingMillis(track)
-            val sample = WalkSample(steps, moving, distance)
-            val usable = StrideCalibrator.isValid(profiles.current(), sample)
-            val updated = calibration.apply(sample)
-            val calibrated = if (usable) updated.factor else null
-            walks.save(
-                WalkSessionEntity(
-                    startMillis = walk.startMillis,
-                    endMillis = endMillis,
-                    distanceMeters = distance,
-                    steps = steps,
-                    movingMillis = moving,
-                    calibratedTo = calibrated,
-                ),
-                track,
-            )
+            recoverLostWalk()
+            draftMutex.withLock { finish(finished) }
         }
     }
+
+    // A draft found when the process starts belongs to a walk that Android cut short.
+    suspend fun recoverLostWalk() = draftMutex.withLock {
+        if (recovered) return@withLock
+        walks.draft()?.let { finish(it) }
+        recovered = true
+    }
+
+    private suspend fun keepDraft(walk: WalkTracker) {
+        var savedPoints = 0
+        var savedEnd = 0L
+        while (true) {
+            delay(draftMillis)
+            try {
+                recoverLostWalk()
+                draftMutex.withLock {
+                    val draft = synchronized(lock) {
+                        if (tracker !== walk) return
+                        WalkDraft(walk.startMillis, endMillis(walk), stepsNow(), walk.track.drop(savedPoints))
+                    }
+                    if (draft.endMillis != savedEnd || draft.points.isNotEmpty()) {
+                        walks.saveDraft(draft.startMillis, draft.endMillis, draft.steps, draft.points)
+                        savedPoints += draft.points.size
+                        savedEnd = draft.endMillis
+                    }
+                }
+            } catch (_: SQLiteException) {
+                // A full disk must not end the walk; the next round tries again.
+            }
+        }
+    }
+
+    private suspend fun finish(walk: WalkDraft): Long? {
+        val distance = walk.points.lastOrNull()?.distanceMeters ?: 0.0
+        if (distance < MIN_SAVED_METERS) {
+            walks.clearDraft()
+            return null
+        }
+        val moving = WalkMath.movingMillis(walk.points)
+        val sample = WalkSample(walk.steps, moving, distance)
+        val usable = StrideCalibrator.isValid(profiles.current(), sample)
+        val updated = calibration.apply(sample)
+        return walks.finishDraft(
+            WalkSessionEntity(
+                startMillis = walk.startMillis,
+                endMillis = walk.endMillis,
+                distanceMeters = distance,
+                steps = walk.steps,
+                movingMillis = moving,
+                calibratedTo = if (usable) updated.factor else null,
+            ),
+            walk.points,
+        )
+    }
+
+    private fun endMillis(walk: WalkTracker) = walk.startMillis + walk.activeMillis(nowMillis())
 
     private fun stepsNow(): Int {
         val first = baseline ?: return 0
@@ -222,6 +268,7 @@ class WalkRecorder(
 
     private companion object {
         const val TICK_MILLIS = 1_000L
+        const val DRAFT_MILLIS = 10_000L
         const val MIN_SAVED_METERS = 20.0
         const val AUTO_PAUSE_MILLIS = 20_000L
         const val AUTO_RESUME_STEPS = 2

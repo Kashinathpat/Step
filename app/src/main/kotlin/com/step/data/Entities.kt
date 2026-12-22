@@ -53,6 +53,14 @@ data class WalkPointEntity(
     val longitude: Double,
 )
 
+@Entity(tableName = "walk_draft")
+data class WalkDraftEntity(
+    @PrimaryKey val id: Int = 0,
+    val startMillis: Long,
+    val endMillis: Long,
+    val steps: Int,
+)
+
 @Entity(tableName = "miui_hour")
 data class MiuiHourEntity(
     @PrimaryKey val hourStart: Long,

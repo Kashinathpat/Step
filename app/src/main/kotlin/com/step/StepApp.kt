@@ -26,6 +26,8 @@ class StepApp : Application() {
                 if (enabled) TrackingStarter.start(this@StepApp) else TrackingStarter.stop(this@StepApp)
             }
         }
+        val recorder = container.walkRecorder
+        appScope.launch { runCatching { recorder.recoverLostWalk() } }
         WidgetRefresher(profiles.appearance, profiles.dailyGoal, profiles.widgetOptions, appScope) {
             WidgetUpdater.update(this)
         }.start()
