@@ -455,6 +455,9 @@ class WalkRecorderTest {
         assertEquals(base, session.startMillis)
         assertEquals(base + 300_000, session.endMillis)
         assertEquals(route, walks.points(session.id))
+        assertEquals(session.id, recorder.recoveredWalk.value)
+        recorder.recoveredWalkShown()
+        assertNull(recorder.recoveredWalk.value)
         assertNull(walks.draft())
     }
 
@@ -482,6 +485,7 @@ class WalkRecorderTest {
         killProcess()
         recorder.recoverLostWalk()
         assertEquals(id, walks.observeSessions().first().single().id)
+        assertNull("a walk you stopped is not news", recorder.recoveredWalk.value)
         assertNull(walks.draft())
         assertEquals(0, walks.points(WalkDao.DRAFT_SESSION).size)
     }

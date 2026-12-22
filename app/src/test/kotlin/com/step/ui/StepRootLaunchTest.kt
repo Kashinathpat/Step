@@ -15,6 +15,7 @@ import com.step.StepApp
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
 import com.step.data.memoryProfileRepository
+import com.step.domain.TrackPoint
 import com.step.testContainer
 import com.step.ui.theme.StepTheme
 import kotlinx.coroutines.runBlocking
@@ -85,6 +86,20 @@ class StepRootLaunchTest {
         waitForToday()
         rule.onNodeWithContentDescription("Start walk").performClick()
         rule.onNodeWithText("How far today?").assertExists()
+    }
+
+    @Test
+    fun aWalkSavedAfterACutIsAnnouncedAndCanBeOpened() {
+        val points = listOf(TrackPoint(1_000, 12.0, 77.0, 0.0), TrackPoint(601_000, 12.007, 77.0, 780.0))
+        runBlocking {
+            app.container.walks.saveDraft(1_000, 601_000, 1_000, points)
+            app.container.walkRecorder.recoverLostWalk()
+        }
+        rule.setContent { StepTheme { StepRoot(app.container, true, {}, {}) } }
+        waitForText("Your last walk was cut short, but it is saved")
+        rule.onNodeWithText("View").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasContentDescription("Back")).fetchSemanticsNodes().isNotEmpty() }
+        rule.waitUntil(5_000) { app.container.walkRecorder.recoveredWalk.value == null }
     }
 
     private fun waitForText(text: String) = rule.waitUntil(5_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }

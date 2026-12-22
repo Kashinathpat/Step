@@ -159,6 +159,16 @@ private fun MainShell(
     val fullPage = openDay != null || openWalk != null
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val recoveredWalk by container.walkRecorder.recoveredWalk.collectAsStateWithLifecycle()
+    LaunchedEffect(recoveredWalk) {
+        val id = recoveredWalk ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar("Your last walk was cut short, but it is saved", "View", duration = SnackbarDuration.Long)
+        if (result == SnackbarResult.ActionPerformed) {
+            openDay = null
+            openWalk = id
+        }
+        container.walkRecorder.recoveredWalkShown()
+    }
     Box(Modifier.fillMaxSize()) {
         StepShell(
             tab = tab,

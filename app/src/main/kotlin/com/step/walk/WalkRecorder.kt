@@ -56,7 +56,12 @@ class WalkRecorder(
     val state: StateFlow<WalkState> = mutableState.asStateFlow()
 
     private val draftMutex = Mutex()
-    private var recovered = false
+    private var checkedForLost = false
+    private val mutableRecovered = MutableStateFlow<Long?>(null)
+
+    // The walk saved after a cut, until the user has been told about it.
+    val recoveredWalk: StateFlow<Long?> = mutableRecovered.asStateFlow()
+
     private var tracker: WalkTracker? = null
     private var jobs: List<Job> = emptyList()
     private var baseline: CounterReading? = null
@@ -200,9 +205,13 @@ class WalkRecorder(
 
     // A draft found when the process starts belongs to a walk that Android cut short.
     suspend fun recoverLostWalk() = draftMutex.withLock {
-        if (recovered) return@withLock
-        walks.draft()?.let { finish(it) }
-        recovered = true
+        if (checkedForLost) return@withLock
+        walks.draft()?.let { mutableRecovered.value = finish(it) }
+        checkedForLost = true
+    }
+
+    fun recoveredWalkShown() {
+        mutableRecovered.value = null
     }
 
     private suspend fun keepDraft(walk: WalkTracker) {
