@@ -4,6 +4,8 @@ import com.step.data.MiuiDao
 import com.step.data.MiuiHourEntity
 import com.step.data.ProfileRepository
 import com.step.domain.IntervalHours
+import com.step.domain.SyncAge
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -38,6 +40,10 @@ class MiuiStepSync(
         dao.replaceFrom(from, hours)
         profiles.setLastMiuiSync(nowMillis())
         hours.size
+    }
+
+    suspend fun syncIfStale() {
+        if (!SyncAge.isFresh(profiles.lastMiuiSync.first(), nowMillis())) sync()
     }
 
     private companion object {

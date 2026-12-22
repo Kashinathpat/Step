@@ -79,8 +79,8 @@ class MainActivity : ComponentActivity() {
         refreshPermission()
         val container = (application as StepApp).container
         lifecycleScope.launch {
-            runCatching { container.miuiSync.sync() }
-            runCatching { container.healthSync.sync() }
+            runCatching { container.miuiSync.syncIfStale() }
+            runCatching { container.healthSync.syncIfStale() }
         }
     }
 

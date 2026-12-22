@@ -3,6 +3,8 @@ package com.step.healthconnect
 import com.step.data.HcHourEntity
 import com.step.data.HealthDao
 import com.step.data.ProfileRepository
+import com.step.domain.SyncAge
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Instant
@@ -52,6 +54,10 @@ class HealthConnectSync(
         val imported = importHours(status, full)
         profiles.setLastHealthSync(nowMillis())
         SyncReport(imported)
+    }
+
+    suspend fun syncIfStale() {
+        if (!SyncAge.isFresh(profiles.lastHealthSync.first(), nowMillis())) sync()
     }
 
     private suspend fun importHours(status: HealthStatus.Connected, full: Boolean): Int {

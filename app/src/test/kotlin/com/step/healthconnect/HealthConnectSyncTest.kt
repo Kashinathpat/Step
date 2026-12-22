@@ -7,6 +7,7 @@ import com.step.data.ProfileRepository
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
 import com.step.data.memoryProfileRepository
+import com.step.domain.SyncAge
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
@@ -27,7 +28,7 @@ import java.time.ZoneId
 class HealthConnectSyncTest {
     private val zone = ZoneId.of("UTC")
     private val today = LocalDate.of(2026, 3, 11)
-    private val now = today.atTime(12, 30).atZone(zone).toInstant().toEpochMilli()
+    private var now = today.atTime(12, 30).atZone(zone).toInstant().toEpochMilli()
     private lateinit var db: StepDatabase
     private lateinit var profiles: ProfileRepository
     private lateinit var source: FakeHealthDataSource
@@ -168,5 +169,27 @@ class HealthConnectSyncTest {
         assertEquals(BackgroundRead.UNSUPPORTED, status(sync.status()))
         source.granted = HealthPermissions.ALL
         assertEquals(BackgroundRead.ALLOWED, status(sync.status()))
+    }
+
+    @Test
+    fun comingBackSoonDoesNotSyncAgain() = runTest {
+        sync.syncIfStale()
+        assertTrue(source.reads.isNotEmpty())
+        source.reads.clear()
+        now += SyncAge.FRESH_MILLIS - 1
+        sync.syncIfStale()
+        assertTrue(source.reads.isEmpty())
+        now += 1
+        sync.syncIfStale()
+        assertTrue(source.reads.isNotEmpty())
+    }
+
+    @Test
+    fun aClockSetBackDoesNotBlockSyncing() = runTest {
+        sync.syncIfStale()
+        source.reads.clear()
+        now -= 3_600_000
+        sync.syncIfStale()
+        assertTrue(source.reads.isNotEmpty())
     }
 }

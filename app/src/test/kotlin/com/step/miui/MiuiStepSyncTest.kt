@@ -8,6 +8,7 @@ import com.step.data.ProfileRepository
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
 import com.step.data.memoryProfileRepository
+import com.step.domain.SyncAge
 import com.step.domain.StepInterval
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -25,7 +26,7 @@ import java.time.ZoneId
 class MiuiStepSyncTest {
     private val zone = ZoneId.of("UTC")
     private val today = LocalDate.of(2026, 3, 11)
-    private val now = today.atTime(12, 30).atZone(zone).toInstant().toEpochMilli()
+    private var now = today.atTime(12, 30).atZone(zone).toInstant().toEpochMilli()
     private lateinit var db: StepDatabase
     private lateinit var profiles: ProfileRepository
     private lateinit var source: FakeMiuiStepSource
@@ -142,5 +143,27 @@ class MiuiStepSyncTest {
         db.miuiDao().replaceFrom(0, listOf(MiuiHourEntity(at(today.plusDays(40), 9), 700)))
         source.intervals += interval(today, 9, 500)
         assertEquals(1, sync.sync())
+    }
+
+    @Test
+    fun comingBackSoonDoesNotSyncAgain() = runTest {
+        sync.syncIfStale()
+        assertTrue(source.reads.isNotEmpty())
+        source.reads.clear()
+        now += SyncAge.FRESH_MILLIS - 1
+        sync.syncIfStale()
+        assertTrue(source.reads.isEmpty())
+        now += 1
+        sync.syncIfStale()
+        assertTrue(source.reads.isNotEmpty())
+    }
+
+    @Test
+    fun aClockSetBackDoesNotBlockSyncing() = runTest {
+        sync.syncIfStale()
+        source.reads.clear()
+        now -= 3_600_000
+        sync.syncIfStale()
+        assertTrue(source.reads.isNotEmpty())
     }
 }
