@@ -151,7 +151,8 @@ fun rangeLabel(state: HistoryState, locale: Locale = Locale.getDefault()): Strin
 }
 
 fun trendLabel(state: HistoryState, locale: Locale = Locale.getDefault()): String? {
-    val percent = HistoryPeriods.trendPercent(state.summary?.averageSteps ?: 0, state.previousAverage) ?: return null
+    val summary = state.summary?.takeIf { it.finishedDays > 0 } ?: return null
+    val percent = HistoryPeriods.trendPercent(summary.averageSteps, state.previousAverage) ?: return null
     val before = if (state.period == Period.WEEK) "week before" else state.range.start.minusMonths(1).month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
     return "${if (percent < 0) "\u2212" else "+"}${abs(percent)}% on $before"
 }
@@ -167,7 +168,7 @@ private fun PeriodCard(state: HistoryState, summary: HistorySummary, selected: I
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(Formatters.steps(summary.averageSteps, locale), style = MaterialTheme.typography.displayMedium)
-                Text("average a day", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                Text(if (summary.todayLeftOut) "average a day, without today" else "average a day", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
             trendLabel(state, locale)?.let {
                 val up = it.startsWith("+")

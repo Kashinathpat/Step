@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
@@ -38,7 +39,81 @@
         android:layout_marginTop="7dp"
         android:layout_marginBottom="6dp"
         android:importantForAccessibility="no"
-        android:scaleType="fitXY" />
+        android:scaleType="fitXY"
+        android:visibility="gone" />
+
+    <FrameLayout
+        android:id="@+id/wave"
+        android:layout_width="match_parent"
+        android:layout_height="16dp"
+        android:layout_marginTop="3dp"
+        android:layout_marginBottom="2dp"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:id="@+id/done"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:baselineAligned="false"
+            android:gravity="start"
+            android:orientation="horizontal"
+            tools:ignore="UselessParent">
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+
+                <ProgressBar
+                    android:id="@+id/doneWave"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
+                    android:layout_width="480dp"
+                    android:layout_height="16dp"
+                    android:importantForAccessibility="no"
+                    android:indeterminate="true"
+                    android:indeterminateDrawable="@drawable/notification_wave"
+                    android:indeterminateOnly="true"
+                    android:maxHeight="16dp" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/rest"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:baselineAligned="false"
+            android:gravity="end"
+            android:orientation="horizontal"
+            tools:ignore="UselessParent">
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:paddingStart="5dp"
+                android:paddingEnd="0dp">
+
+                <ImageView
+                    android:id="@+id/track"
+                    android:layout_width="match_parent"
+                    android:layout_height="6dp"
+                    android:layout_gravity="center_vertical"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/notification_track" />
+
+                <ProgressBar
+                    android:id="@+id/restWave"
+                    style="@android:style/Widget.Material.ProgressBar.Horizontal"
+                    android:layout_width="480dp"
+                    android:layout_height="16dp"
+                    android:importantForAccessibility="no"
+                    android:indeterminate="true"
+                    android:indeterminateDrawable="@drawable/notification_wave"
+                    android:indeterminateOnly="true"
+                    android:maxHeight="16dp" />
+            </FrameLayout>
+        </LinearLayout>
+    </FrameLayout>
 
     <TextView
         android:id="@+id/line"

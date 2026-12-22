@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
+import android.view.View
 import android.widget.RemoteViews
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.toArgb
@@ -12,6 +14,7 @@ import com.step.R
 import com.step.domain.Appearance
 import com.step.domain.Formatters
 import com.step.domain.LastValueCache
+import com.step.domain.MotionMode
 import com.step.domain.TodaySummary
 import com.step.ui.theme.SurfaceSchemes
 
@@ -26,7 +29,7 @@ class StepNotificationBuilder(private val context: Context) {
             .setContentTitle(stepsText(data))
             .setContentText("${data.distanceText} \u00B7 ${data.kcalText}")
             .setStyle(Notification.DecoratedCustomViewStyle())
-            .setCustomContentView(content(data, scheme, contentWidthDp()))
+            .setCustomContentView(content(data, scheme, contentWidthDp(), appearance.motion == MotionMode.EXPRESSIVE))
             .build()
     }
 
@@ -35,22 +38,27 @@ class StepNotificationBuilder(private val context: Context) {
             .setContentTitle(context.getString(R.string.notification_waiting))
             .build()
 
-    fun content(data: TodaySummary, scheme: ColorScheme, widthDp: Float): RemoteViews {
+    fun content(data: TodaySummary, scheme: ColorScheme, widthDp: Float, wavy: Boolean): RemoteViews {
         val goal = data.goalProgress
-        val percent = (goal.ratio * 100).toInt()
         val views = RemoteViews(context.packageName, R.layout.notification_step)
         views.setTextViewText(R.id.steps, stepsText(data))
         views.setTextViewText(R.id.status, goal.status(short = true))
         views.setTextColor(R.id.status, (if (goal.reached) scheme.tertiary else scheme.primary).toArgb())
-        views.setImageViewBitmap(
-            R.id.bar,
-            bars.get(listOf(percent, widthDp, scheme.primary, scheme.tertiary)) {
-                NotificationArt.segmentBar(widthDp, BAR_DP, density, percent, scheme)
-            },
-        )
+        // Older versions cannot recolor the wave to match the chosen theme.
+        if (wavy && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            WaveProgress.apply(views, goal, scheme)
+        } else {
+            views.setViewVisibility(R.id.bar, View.VISIBLE)
+            views.setImageViewBitmap(R.id.bar, segments((goal.ratio * 100).toInt(), widthDp, scheme))
+        }
         views.setTextViewText(R.id.line, "${data.distanceText} \u00B7 ${data.kcalText} \u00B7 ${data.activeTime}")
         return views
     }
+
+    private fun segments(percent: Int, widthDp: Float, scheme: ColorScheme): Bitmap =
+        bars.get(listOf(percent, widthDp, scheme.primary, scheme.tertiary)) {
+            NotificationArt.segmentBar(widthDp, BAR_DP, density, percent, scheme)
+        }
 
     private fun stepsText(data: TodaySummary) = context.getString(R.string.notification_title, Formatters.steps(data.steps))
 

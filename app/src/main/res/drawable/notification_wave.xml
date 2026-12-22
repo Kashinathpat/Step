@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The slide must equal one wavelength (24) or the loop jumps. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="480dp"
+            android:height="16dp"
+            android:viewportWidth="480"
+            android:viewportHeight="16">
+            <group android:name="wave">
+                <path
+                    android:pathData="M0,8c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0c4.37,-4.27 7.63,-4.27 12,0c4.37,4.27 7.63,4.27 12,0"
+                    android:strokeColor="#FFFFFF"
+                    android:strokeWidth="6" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="wave">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="2000"
+                android:interpolator="@android:anim/linear_interpolator"
+                android:propertyName="translateX"
+                android:repeatCount="infinite"
+                android:valueFrom="0"
+                android:valueTo="-24"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+</animated-vector>

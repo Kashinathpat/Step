@@ -5,8 +5,10 @@ import android.app.Notification
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
@@ -16,13 +18,15 @@ import com.step.MainActivity
 import com.step.R
 import com.step.domain.Accent
 import com.step.domain.Appearance
+import com.step.domain.GoalProgress
+import com.step.domain.MotionMode
 import com.step.domain.ThemeMode
 import com.step.domain.TodaySummary
 import com.step.domain.TrackPoint
 import com.step.ui.components.TRACK_ALPHA
 import com.step.ui.theme.StepPalettes
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -30,6 +34,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.math.abs
 
@@ -152,7 +157,7 @@ class StepNotificationBuilderTest {
 
     private fun inflate(views: RemoteViews): View = views.apply(context, FrameLayout(context))
 
-    private fun content(summary: TodaySummary = data) = builder.content(summary, scheme, widthDp = 328f)
+    private fun content(summary: TodaySummary = data, wavy: Boolean = true) = builder.content(summary, scheme, widthDp = 328f, wavy = wavy)
 
     private fun View.text(id: Int) = (findViewById<TextView>(id)).text.toString()
 
@@ -197,7 +202,6 @@ class StepNotificationBuilderTest {
         assertEquals("6,407 steps", view.text(R.id.steps))
         assertEquals("3,593 to go", view.text(R.id.status))
         assertEquals("4.34 km \u00B7 224 kcal \u00B7 58m", view.text(R.id.line))
-        assertNotNull(view.findViewById<ImageView>(R.id.bar).drawable)
     }
 
     private fun View.color(id: Int) = findViewById<TextView>(id).currentTextColor
@@ -211,11 +215,69 @@ class StepNotificationBuilderTest {
         assertEquals("3,500 over", inflate(content(over)).text(R.id.status))
     }
 
+    private fun View.laidOut() = apply {
+        measure(View.MeasureSpec.makeMeasureSpec(1_000, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        layout(0, 0, measuredWidth, measuredHeight)
+    }
+
+    private fun View.partWidth(id: Int) = findViewById<ViewGroup>(id).let { if (it.visibility == View.VISIBLE) it.getChildAt(0).width else 0 }
+
+    private fun View.shown(id: Int) = findViewById<View>(id).visibility == View.VISIBLE
+
+    private fun View.waveColor(id: Int) = findViewById<ProgressBar>(id).indeterminateTintList?.defaultColor
+
+    @Test
+    fun theWaveCoversTheWayToTheGoalAndATrackTheRest() {
+        val view = inflate(content()).laidOut()
+        assertEquals(641f, view.partWidth(R.id.done).toFloat(), 2f)
+        assertEquals(359f, view.partWidth(R.id.rest).toFloat(), 2f)
+        assertTrue(view.shown(R.id.track))
+        assertFalse(view.shown(R.id.restWave))
+        assertFalse(view.shown(R.id.bar))
+        assertEquals(scheme.primary.toArgb(), view.waveColor(R.id.doneWave))
+    }
+
+    @Test
+    fun overTheGoalATealWaveLeadsAFullOne() {
+        val view = inflate(content(over)).laidOut()
+        assertEquals(350f, view.partWidth(R.id.done).toFloat(), 2f)
+        assertFalse(view.shown(R.id.track))
+        assertTrue(view.shown(R.id.restWave))
+        assertEquals(scheme.tertiary.toArgb(), view.waveColor(R.id.doneWave))
+        assertEquals(scheme.primary.toArgb(), view.waveColor(R.id.restWave))
+    }
+
+    @Test
+    fun theLeadingShareStaysVisibleAndNeverOverflows() {
+        assertEquals(0f, WaveProgress.leadingShare(GoalProgress(0, 10_000)), 0f)
+        assertEquals(0.03f, WaveProgress.leadingShare(GoalProgress(20, 10_000)), 0f)
+        assertEquals(0f, WaveProgress.leadingShare(GoalProgress(10_000, 10_000)), 0f)
+        assertEquals(1f, WaveProgress.leadingShare(GoalProgress(90_000, 10_000)), 0f)
+        assertEquals(1_000, inflate(content(goalMet)).laidOut().partWidth(R.id.rest))
+        assertEquals(0, inflate(content(goalMet)).laidOut().partWidth(R.id.done))
+    }
+
+    @Test
+    fun standardMotionKeepsTheStillSegments() {
+        val still = builder.build("tracking", data, appearance.copy(motion = MotionMode.STANDARD))
+        val view = inflate(still.contentView)
+        assertTrue(view.shown(R.id.bar))
+        assertFalse(view.shown(R.id.wave))
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun olderAndroidKeepsTheStillSegments() {
+        val view = inflate(content())
+        assertTrue(view.shown(R.id.bar))
+        assertFalse(view.shown(R.id.wave))
+    }
+
     @Test
     fun theBarIsRedrawnOnlyWhenTheProgressChanges() {
-        val a = inflate(content()).bitmap(R.id.bar)
-        val same = inflate(content(data.copy(distanceMeters = 4_400.0))).bitmap(R.id.bar)
-        val moved = inflate(content(data.copy(steps = 7_000))).bitmap(R.id.bar)
+        val a = inflate(content(wavy = false)).bitmap(R.id.bar)
+        val same = inflate(content(data.copy(distanceMeters = 4_400.0), wavy = false)).bitmap(R.id.bar)
+        val moved = inflate(content(data.copy(steps = 7_000), wavy = false)).bitmap(R.id.bar)
         assertSame(a, same)
         assertNotSame(a, moved)
     }
