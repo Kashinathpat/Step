@@ -13,26 +13,31 @@ enum class MiuiAvailability { UNAVAILABLE, NEEDS_PERMISSION, READY }
 
 interface MiuiStepSource {
     fun availability(): MiuiAvailability
-    suspend fun read(endedAfterMillis: Long): List<StepInterval>
+    suspend fun read(endedAfterMillis: Long, endedByMillis: Long): List<StepInterval>
 }
 
 class AndroidMiuiStepSource(private val context: Context) : MiuiStepSource {
     override fun availability(): MiuiAvailability = when {
         context.packageManager.resolveContentProvider(AUTHORITY, 0) == null -> MiuiAvailability.UNAVAILABLE
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) !=
-            PackageManager.PERMISSION_GRANTED -> MiuiAvailability.NEEDS_PERMISSION
+        // Xiaomi grants this at install or never, so there is nothing to ask the user for.
+        !granted(READ_PERMISSION) -> MiuiAvailability.UNAVAILABLE
+        !granted(Manifest.permission.ACTIVITY_RECOGNITION) -> MiuiAvailability.NEEDS_PERMISSION
         else -> MiuiAvailability.READY
     }
 
-    override suspend fun read(endedAfterMillis: Long): List<StepInterval> = withContext(Dispatchers.IO) {
+    private fun granted(permission: String) =
+        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    override suspend fun read(endedAfterMillis: Long, endedByMillis: Long): List<StepInterval> = withContext(Dispatchers.IO) {
         val result = mutableListOf<StepInterval>()
-        context.contentResolver.query(
+        val rows = context.contentResolver.query(
             "content://$AUTHORITY/item".toUri(),
             arrayOf(BEGIN, END, STEPS),
-            "$END > ?",
-            arrayOf(endedAfterMillis.toString()),
+            "$END > ? AND $END <= ?",
+            arrayOf(endedAfterMillis.toString(), endedByMillis.toString()),
             "$BEGIN ASC",
-        )?.use { cursor ->
+        )
+        checkNotNull(rows) { "Xiaomi step history did not answer" }.use { cursor ->
             val begin = cursor.getColumnIndexOrThrow(BEGIN)
             val end = cursor.getColumnIndexOrThrow(END)
             val steps = cursor.getColumnIndexOrThrow(STEPS)
@@ -44,6 +49,7 @@ class AndroidMiuiStepSource(private val context: Context) : MiuiStepSource {
     }
 
     private companion object {
+        const val READ_PERMISSION = "miui.permission.READ_STEPS"
         const val AUTHORITY = "com.miui.providers.steps"
         const val BEGIN = "_begin_time"
         const val END = "_end_time"

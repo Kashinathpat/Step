@@ -9,9 +9,9 @@ class FakeMiuiStepSource(var availability: MiuiAvailability = MiuiAvailability.R
 
     override fun availability() = availability
 
-    override suspend fun read(endedAfterMillis: Long): List<StepInterval> {
+    override suspend fun read(endedAfterMillis: Long, endedByMillis: Long): List<StepInterval> {
         if (failReads) error("read failed")
         reads += endedAfterMillis
-        return intervals.filter { it.end > endedAfterMillis }.sortedBy { it.start }
+        return intervals.filter { it.end > endedAfterMillis && it.end <= endedByMillis }.sortedBy { it.start }
     }
 }

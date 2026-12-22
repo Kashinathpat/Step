@@ -65,7 +65,8 @@ class MiuiStepSyncTest {
         source.intervals += interval(today.minusDays(60), 8, 900)
         source.intervals += interval(today, 9, 400)
         assertEquals(3, sync.sync())
-        assertEquals(LocalDate.of(2010, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli(), source.reads.single())
+        assertEquals(LocalDate.of(2010, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli(), source.reads.first())
+        assertEquals("one read a year, 2010 to 2026", 17, source.reads.size)
         assertEquals(mapOf(at(today.minusDays(1100), 8) to 700, at(today.minusDays(60), 8) to 900, at(today, 9) to 400), stored())
         assertEquals(now, profiles.lastMiuiSync.first())
     }
@@ -85,7 +86,7 @@ class MiuiStepSyncTest {
         sync.sync()
         source.reads.clear()
         sync.sync(full = true)
-        assertEquals(LocalDate.of(2010, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli(), source.reads.single())
+        assertEquals(LocalDate.of(2010, 1, 1).atStartOfDay(zone).toInstant().toEpochMilli(), source.reads.first())
     }
 
     @Test
@@ -165,5 +166,36 @@ class MiuiStepSyncTest {
         now -= 3_600_000
         sync.syncIfStale()
         assertTrue(source.reads.isNotEmpty())
+    }
+
+    @Test
+    fun anEmptyAnswerNeverErasesWhatWasImported() = runTest {
+        source.intervals += interval(today.minusDays(400), 7, 111)
+        source.intervals += interval(today, 8, 100)
+        sync.sync()
+        val before = stored()
+        source.intervals.clear()
+        assertEquals(0, sync.sync(full = true))
+        assertEquals(before, stored())
+    }
+
+    @Test
+    fun daysXiaomiHasDroppedAreKeptByAFullImport() = runTest {
+        source.intervals += interval(today.minusDays(400), 7, 111)
+        source.intervals += interval(today, 8, 100)
+        sync.sync()
+        source.intervals.clear()
+        source.intervals += interval(today, 8, 150)
+        sync.sync(full = true)
+        assertEquals(mapOf(at(today.minusDays(400), 7) to 111, at(today, 8) to 150), stored())
+    }
+
+    @Test
+    fun anHourSharedByTwoReadsKeepsAllItsSteps() = runTest {
+        val newYear = LocalDate.of(2026, 1, 1)
+        source.intervals += StepInterval(at(newYear.minusDays(1), 23, 0), at(newYear, 0, 0), 60)
+        source.intervals += StepInterval(at(newYear.minusDays(1), 23, 30), at(newYear, 0, 30), 100)
+        sync.sync()
+        assertEquals(mapOf(at(newYear.minusDays(1), 23) to 110, at(newYear, 0) to 50), stored())
     }
 }

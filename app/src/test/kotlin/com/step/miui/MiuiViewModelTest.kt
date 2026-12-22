@@ -26,6 +26,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.ZoneId
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -93,6 +95,6 @@ class MiuiViewModelTest {
         source.reads.clear()
         viewModel.syncNow(full = true)
         withContext(Dispatchers.Default) { withTimeout(5_000) { while (source.reads.isEmpty()) delay(10) } }
-        assertEquals(1, source.reads.size)
+        assertEquals(LocalDate.of(2010, 1, 1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(), source.reads.first())
     }
 }

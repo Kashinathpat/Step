@@ -12,6 +12,7 @@ import com.step.data.StepRepository
 import com.step.data.WalkRepository
 import com.step.data.inMemoryDb
 import com.step.data.memoryProfileRepository
+import com.step.domain.GpsFix
 import com.step.healthconnect.FakeHealthDataSource
 import com.step.healthconnect.HealthConnectSync
 import com.step.miui.FakeMiuiStepSource
@@ -25,6 +26,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
@@ -47,6 +49,8 @@ class WalkSessionServiceTest {
     private lateinit var db: StepDatabase
     private lateinit var scope: CoroutineScope
     private lateinit var recorder: WalkRecorder
+    private lateinit var walks: WalkRepository
+    private val location = FakeLocationSource()
 
     @Before
     fun setUp() {
@@ -55,8 +59,8 @@ class WalkSessionServiceTest {
         val profiles = memoryProfileRepository()
         val sensor = FakeStepSensorSource()
         val steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles)
-        val walks = WalkRepository(db.walkDao())
-        recorder = WalkRecorder(FakeLocationSource(), sensor, walks, profiles, StrideCalibrationUpdater(walks, profiles), scope)
+        walks = WalkRepository(db.walkDao())
+        recorder = WalkRecorder(location, sensor, walks, profiles, StrideCalibrationUpdater(walks, profiles), scope)
         app.container = AppContainer(
             profiles, steps, sensor, TrackingController(sensor, steps),
             HealthConnectSync(FakeHealthDataSource(), db.healthDao(), profiles), walks, recorder,
@@ -126,14 +130,18 @@ class WalkSessionServiceTest {
     }
 
     @Test
-    fun stopActionEndsTheWalkAndTheService() {
+    fun stopActionSavesTheWalkAndEndsTheService() {
         recorder.start()
+        waitUntil { location.events.subscriptionCount.value > 0 }
+        for (s in 0..60) location.events.tryEmit(GpsFix(1_800_000_000_000 + s * 1000L, 12.0 + 1.4 * s / 111_195.0, 77.0, 5f))
+        waitUntil { (recorder.state.value as com.step.walk.WalkState.Active).snapshot.distanceMeters > 50 }
         val controller = Robolectric.buildService(
             WalkSessionService::class.java,
             android.content.Intent(app, WalkSessionService::class.java).setAction(WalkSessionService.ACTION_STOP),
         ).create()
         controller.startCommand(0, 1)
         waitUntil { recorder.state.value == com.step.walk.WalkState.Idle }
+        waitUntil { runBlocking { walks.observeSessions().first() }.size == 1 }
         waitUntil(timeoutMillis = SERVICE_GRACE_MILLIS * 2) { shadowOf(controller.get()).isStoppedBySelf }
     }
 
