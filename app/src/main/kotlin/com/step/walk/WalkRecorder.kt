@@ -29,6 +29,7 @@ sealed interface WalkState {
         val steps: Int,
         val hasFix: Boolean,
         val startMillis: Long,
+        val locationOn: Boolean = true,
     ) : WalkState
 }
 
@@ -50,6 +51,7 @@ class WalkRecorder(
     private var baseline: CounterReading? = null
     private var latest: CounterReading? = null
     private var hasFix = false
+    private var gpsOn = true
     private var pauseCounter: Long? = null
     private var pausedSteps = 0L
 
@@ -59,6 +61,7 @@ class WalkRecorder(
         baseline = null
         latest = null
         hasFix = false
+        gpsOn = true
         pauseCounter = null
         pausedSteps = 0
         publish()
@@ -68,6 +71,14 @@ class WalkRecorder(
                     synchronized(lock) {
                         tracker?.onFix(fix)
                         hasFix = true
+                        publish()
+                    }
+                }
+            },
+            scope.launch {
+                location.gpsEnabled.catch { }.collect { on ->
+                    synchronized(lock) {
+                        gpsOn = on
                         publish()
                     }
                 }
@@ -157,7 +168,7 @@ class WalkRecorder(
 
     private fun publish() {
         val current = tracker ?: return
-        mutableState.value = WalkState.Active(current.snapshot(nowMillis()), stepsNow(), hasFix, current.startMillis)
+        mutableState.value = WalkState.Active(current.snapshot(nowMillis()), stepsNow(), hasFix, current.startMillis, gpsOn)
     }
 
     private companion object {

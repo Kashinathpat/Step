@@ -289,4 +289,46 @@ class WalkRecorderTest {
         assertNotNull(id)
         assertEquals(base + 300_000, walks.session(id!!)!!.endMillis)
     }
+
+    @Test
+    fun locationIsOnByDefault() = runTest {
+        recorder.start()
+        awaitSubscribers()
+        assertTrue(awaitActive { true }.locationOn)
+    }
+
+    @Test
+    fun turningLocationOffAndOnIsReported() = runTest {
+        recorder.start()
+        awaitSubscribers()
+        location.enabled.value = false
+        assertFalse(awaitActive { !it.locationOn }.locationOn)
+        location.enabled.value = true
+        assertTrue(awaitActive { it.locationOn }.locationOn)
+    }
+
+    @Test
+    fun locationOffSurvivesAPauseAndResume() = runTest {
+        recorder.start()
+        awaitSubscribers()
+        location.enabled.value = false
+        awaitActive { !it.locationOn }
+        recorder.pause()
+        assertFalse(awaitActive { it.snapshot.paused }.locationOn)
+        recorder.resume()
+        assertFalse(awaitActive { !it.snapshot.paused }.locationOn)
+    }
+
+    @Test
+    fun aNewWalkStartsWithLocationOnAgain() = runTest {
+        location.enabled.value = false
+        recorder.start()
+        awaitSubscribers()
+        awaitActive { !it.locationOn }
+        recorder.stop()
+        location.enabled.value = true
+        recorder.start()
+        awaitSubscribers()
+        assertTrue(awaitActive { it.locationOn }.locationOn)
+    }
 }

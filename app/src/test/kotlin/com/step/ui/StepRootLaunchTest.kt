@@ -15,11 +15,11 @@ import com.step.data.tempProfileRepository
 import com.step.testContainer
 import com.step.ui.theme.StepTheme
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -27,25 +27,24 @@ import org.robolectric.annotation.Config
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h900dp")
 class StepRootLaunchTest {
-    @get:Rule
-    val rule = createComposeRule()
+    private val rule = createComposeRule()
+    private val folder = TemporaryFolder()
+    private val database = object : ExternalResource() {
+        override fun before() {
+            db = inMemoryDb(app)
+            val profiles = tempProfileRepository(folder.root)
+            runBlocking { profiles.markOnboarded() }
+            app.container = testContainer(db, profiles)
+        }
+
+        override fun after() = db.close()
+    }
 
     @get:Rule
-    val folder = TemporaryFolder()
+    val rules: RuleChain = RuleChain.outerRule(folder).around(database).around(rule)
 
     private val app = ApplicationProvider.getApplicationContext<Application>() as StepApp
     private lateinit var db: StepDatabase
-
-    @Before
-    fun setUp() {
-        db = inMemoryDb(app)
-        val profiles = tempProfileRepository(folder.root)
-        runBlocking { profiles.markOnboarded() }
-        app.container = testContainer(db, profiles)
-    }
-
-    @After
-    fun tearDown() = db.close()
 
     @Test
     fun startsOnTheTodayTab() {

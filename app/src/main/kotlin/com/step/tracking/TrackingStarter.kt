@@ -41,9 +41,6 @@ object TrackingStarter {
         context.stopService(Intent(context, StepTrackingService::class.java))
     }
 
-    fun hasLocationPermission(context: Context): Boolean =
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-
     fun startWalkService(context: Context) {
         ContextCompat.startForegroundService(context, Intent(context, WalkSessionService::class.java))
     }

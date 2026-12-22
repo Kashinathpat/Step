@@ -161,4 +161,32 @@ class WalkNotificationTest {
         assertTrue(notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
         assertEquals(palette.primary, notification.color)
     }
+
+    @Test
+    fun locationOffReplacesTheCardWithAPlainWarning() {
+        val notification = build(active().copy(locationOn = false))
+        assertEquals("Location is off", notification.title())
+        assertEquals("3,040 steps \u00B7 Turn on location to track distance", notification.text())
+        assertTrue(!notification.extras.getBoolean("android.contains.customView"))
+        assertEquals(listOf("Pause", "Stop"), notification.actionTitles())
+    }
+
+    @Test
+    fun locationOffBeatsWaitingForGps() {
+        val notification = build(active(hasFix = false).copy(locationOn = false))
+        assertEquals("Location is off", notification.title())
+        assertEquals(listOf("Pause", "Stop"), notification.actionTitles())
+    }
+
+    @Test
+    fun aPausedWalkWithLocationOffOffersResume() {
+        val notification = build(active(snapshot(paused = true)).copy(locationOn = false))
+        assertEquals("Location is off", notification.title())
+        assertEquals(listOf("Resume", "Stop"), notification.actionTitles())
+    }
+
+    @Test
+    fun locationBackOnRestoresTheCard() {
+        assertTrue(build(active().copy(locationOn = true)).extras.getBoolean("android.contains.customView"))
+    }
 }

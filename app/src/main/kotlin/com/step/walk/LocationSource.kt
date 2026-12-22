@@ -13,10 +13,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 
 interface LocationSource {
+    val gpsEnabled: Flow<Boolean>
+
     fun fixes(): Flow<GpsFix>
 }
 
 class AndroidLocationSource(private val context: Context) : LocationSource {
+    override val gpsEnabled: Flow<Boolean> = AndroidLocationAccess.gpsEnabledChanges(context)
+
     @SuppressLint("MissingPermission")
     override fun fixes(): Flow<GpsFix> = callbackFlow {
         val manager = context.getSystemService(LocationManager::class.java)

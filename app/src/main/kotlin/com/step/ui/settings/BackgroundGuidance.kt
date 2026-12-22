@@ -1,11 +1,9 @@
 package com.step.ui.settings
 
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import androidx.core.net.toUri
 
 enum class GuidanceAction { BATTERY, AUTOSTART, APP_DETAILS }
 
@@ -56,17 +54,8 @@ object BackgroundSettingsLauncher {
         val primary = when (action) {
             GuidanceAction.BATTERY -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             GuidanceAction.AUTOSTART -> Intent().setComponent(MIUI_AUTOSTART)
-            GuidanceAction.APP_DETAILS -> appDetails(context)
+            GuidanceAction.APP_DETAILS -> SystemSettings.appDetails(context)
         }
-        try {
-            context.startActivity(primary.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: ActivityNotFoundException) {
-            context.startActivity(appDetails(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: SecurityException) {
-            context.startActivity(appDetails(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
+        SystemSettings.open(context, primary)
     }
-
-    private fun appDetails(context: Context) =
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
 }

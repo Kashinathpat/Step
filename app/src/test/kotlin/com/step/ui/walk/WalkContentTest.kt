@@ -3,6 +3,7 @@ package com.step.ui.walk
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +18,7 @@ import com.step.domain.Split
 import com.step.domain.TrackPoint
 import com.step.domain.WalkSnapshot
 import com.step.ui.theme.StepTheme
+import com.step.walk.LocationReadiness
 import com.step.walk.WalkState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -32,8 +34,8 @@ class WalkContentTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private var requested = 0
-    private var started = 0
+    private var primary = 0
+    private var turnedOn = 0
     private var paused = 0
     private var resumed = 0
     private var stopped = 0
@@ -53,13 +55,13 @@ class WalkContentTest {
         paused = isPaused,
     )
 
-    private fun show(state: WalkUiState, granted: Boolean = true) = rule.setContent {
+    private fun show(state: WalkUiState, readiness: LocationReadiness = LocationReadiness.READY) = rule.setContent {
         StepTheme {
             WalkContent(
                 state = state,
-                locationGranted = granted,
-                onRequestLocation = { requested++ },
-                onStart = { started++ },
+                readiness = readiness,
+                onPrimary = { primary++ },
+                onTurnOnLocation = { turnedOn++ },
                 onPause = { paused++ },
                 onResume = { resumed++ },
                 onStop = { stopped++ },
@@ -83,16 +85,101 @@ class WalkContentTest {
         rule.onNodeWithText("Stride calibration x1.00 - Not calibrated yet").assertIsDisplayed()
         rule.onNodeWithText("A GPS walk of 300 m or more tunes your stride.").assertIsDisplayed()
         rule.onNodeWithText("Start walk").performClick()
-        assertEquals(1, started)
+        assertEquals(1, primary)
     }
 
     @Test
     fun idleAsksForLocationFirst() {
-        show(WalkUiState(), granted = false)
+        show(WalkUiState(), LocationReadiness.NEEDS_PERMISSION)
         rule.onNodeWithText("Location needed").assertIsDisplayed()
         rule.onNodeWithText("Allow location").performClick()
-        assertEquals(1, requested)
-        assertEquals(0, started)
+        assertEquals(1, primary)
+    }
+
+    @Test
+    fun idleAsksForPreciseLocationWhenOnlyApproximateIsAllowed() {
+        show(WalkUiState(), LocationReadiness.NEEDS_PRECISE)
+        rule.onNodeWithText("Precise location needed").assertIsDisplayed()
+        rule.onNodeWithText("Step needs exact GPS location. Choose Precise, or switch it on in the app's location settings.").assertIsDisplayed()
+        rule.onNodeWithText("Allow precise location").performClick()
+        assertEquals(1, primary)
+    }
+
+    @Test
+    fun idleSendsYouToSettingsWhenLocationIsBlocked() {
+        show(WalkUiState(), LocationReadiness.PERMISSION_BLOCKED)
+        rule.onNodeWithText("Location blocked").assertIsDisplayed()
+        rule.onNodeWithText("Location is turned off for Step. Allow it in the app settings to track walks.").assertIsDisplayed()
+        rule.onNodeWithText("Open app settings").performClick()
+        assertEquals(1, primary)
+    }
+
+    @Test
+    fun idleWarnsThatLocationIsOffButStillOffersStart() {
+        show(WalkUiState(), LocationReadiness.SERVICES_OFF)
+        rule.onNodeWithText("Location is off").assertIsDisplayed()
+        rule.onNodeWithText("Location is off on your phone. You will be asked to turn it on.").assertIsDisplayed()
+        rule.onNodeWithText("Start walk").performClick()
+        assertEquals(1, primary)
+    }
+
+    @Test
+    fun aPhoneWithoutGpsCannotStartAWalk() {
+        show(WalkUiState(), LocationReadiness.NO_GPS)
+        rule.onNodeWithText("No GPS").assertIsDisplayed()
+        rule.onNodeWithText("This phone has no GPS, so walks cannot be tracked.").assertIsDisplayed()
+        rule.onNodeWithText("GPS not available").assertIsNotEnabled()
+    }
+
+    @Test
+    fun readyStateShowsNoWarningText() {
+        show(WalkUiState())
+        rule.onNodeWithText("Location is off on your phone. You will be asked to turn it on.").assertDoesNotExist()
+        rule.onNodeWithText("Location is off").assertDoesNotExist()
+    }
+
+    @Test
+    fun liveWalkWithLocationOffShowsAWarningChipAndBanner() {
+        val base = active()
+        show(base.copy(active = base.active!!.copy(locationOn = false)))
+        rule.onNodeWithText("GPS OFF").assertIsDisplayed()
+        rule.onNodeWithText("LIVE GPS").assertDoesNotExist()
+        rule.onNodeWithText("Location is off. Distance and pace stop updating until you turn it back on.").assertIsDisplayed()
+        rule.onNodeWithText("Turn on").performClick()
+        assertEquals(1, turnedOn)
+    }
+
+    @Test
+    fun liveWalkWithLocationOnHasNoBanner() {
+        show(active())
+        rule.onNodeWithText("GPS OFF").assertDoesNotExist()
+        rule.onNodeWithText("Turn on").assertDoesNotExist()
+    }
+
+    @Test
+    fun pausedWalkStillShowsTheLocationBannerWhenLocationIsOff() {
+        val base = active(isPaused = true)
+        show(base.copy(active = base.active!!.copy(locationOn = false)))
+        rule.onNodeWithText("PAUSED").assertIsDisplayed()
+        rule.onNodeWithText("Turn on").assertIsDisplayed()
+    }
+
+    @Test
+    fun searchingForALongTimeSuggestsGoingOutside() {
+        show(active(hasFix = false))
+        rule.onNodeWithText("Still searching for GPS. Go outdoors or near a window for a better signal.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aFreshSearchShowsNoHintYet() {
+        show(active(hasFix = false, snapshot = snapshot().copy(elapsedMillis = 5_000)))
+        rule.onNodeWithText("Still searching for GPS. Go outdoors or near a window for a better signal.").assertDoesNotExist()
+    }
+
+    @Test
+    fun noSearchHintOnceThereIsAFix() {
+        show(active(hasFix = true))
+        rule.onNodeWithText("Still searching for GPS. Go outdoors or near a window for a better signal.").assertDoesNotExist()
     }
 
     @Test

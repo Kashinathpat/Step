@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.step.domain.Formatters
@@ -52,6 +54,7 @@ import com.step.ui.components.SplitsCard
 import com.step.ui.components.charts.LineChart
 import com.step.ui.shell.PulseDot
 import com.step.ui.theme.card
+import com.step.walk.LocationReadiness
 import com.step.walk.WalkState
 import java.time.Instant
 import java.time.ZoneId
@@ -61,9 +64,9 @@ import java.util.Locale
 @Composable
 fun WalkContent(
     state: WalkUiState,
-    locationGranted: Boolean,
-    onRequestLocation: () -> Unit,
-    onStart: () -> Unit,
+    readiness: LocationReadiness,
+    onPrimary: () -> Unit,
+    onTurnOnLocation: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
@@ -78,9 +81,9 @@ fun WalkContent(
     ) {
         val active = state.active
         if (active != null) {
-            cockpit(active, state, onPause, onResume, onStop)
+            cockpit(active, state, onTurnOnLocation, onPause, onResume, onStop)
         } else {
-            item { IdleCard(state, locationGranted, onRequestLocation, onStart) }
+            item { IdleCard(state, readiness, onPrimary) }
             if (state.recent.isNotEmpty()) {
                 item {
                     Row(
@@ -99,8 +102,9 @@ fun WalkContent(
 }
 
 @Composable
-private fun IdleCard(state: WalkUiState, locationGranted: Boolean, onRequestLocation: () -> Unit, onStart: () -> Unit) {
+private fun IdleCard(state: WalkUiState, readiness: LocationReadiness, onPrimary: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
+    val entry = readiness.entry()
     Surface(
         Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
@@ -111,7 +115,7 @@ private fun IdleCard(state: WalkUiState, locationGranted: Boolean, onRequestLoca
             RadarBackground(Modifier.matchParentSize().alpha(0.32f))
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    StatusPill(if (locationGranted) "GPS Ready" else "Location needed", pulsing = locationGranted)
+                    StatusPill(entry.pill, pulsing = readiness == LocationReadiness.READY, warn = entry.warn)
                     Text(
                         if (state.manualStride) "Custom stride" else "Stride x%.2f".format(state.calibration),
                         Modifier.clip(CircleShape).background(scheme.primary.copy(alpha = 0.12f)).padding(horizontal = 10.dp, vertical = 4.dp),
@@ -139,36 +143,69 @@ private fun IdleCard(state: WalkUiState, locationGranted: Boolean, onRequestLoca
                         color = scheme.onSurfaceVariant,
                     )
                 }
-                Button(onClick = if (locationGranted) onStart else onRequestLocation, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Text(if (locationGranted) "Start walk" else "Allow location", style = MaterialTheme.typography.labelLarge)
+                entry.hint?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = scheme.error) }
+                Button(
+                    onClick = onPrimary,
+                    enabled = readiness != LocationReadiness.NO_GPS,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Text(entry.button, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
     }
 }
 
+private data class IdleEntry(val pill: String, val button: String, val hint: String?, val warn: Boolean)
+
+private fun LocationReadiness.entry() = when (this) {
+    LocationReadiness.READY -> IdleEntry("GPS Ready", "Start walk", null, false)
+    LocationReadiness.NEEDS_PERMISSION -> IdleEntry("Location needed", "Allow location", null, false)
+    LocationReadiness.NEEDS_PRECISE -> IdleEntry(
+        "Precise location needed", "Allow precise location",
+        "Step needs exact GPS location. Choose Precise, or switch it on in the app's location settings.", true,
+    )
+    LocationReadiness.PERMISSION_BLOCKED -> IdleEntry(
+        "Location blocked", "Open app settings", "Location is turned off for Step. Allow it in the app settings to track walks.", true,
+    )
+    LocationReadiness.SERVICES_OFF -> IdleEntry("Location is off", "Start walk", "Location is off on your phone. You will be asked to turn it on.", true)
+    LocationReadiness.NO_GPS -> IdleEntry("No GPS", "GPS not available", "This phone has no GPS, so walks cannot be tracked.", true)
+}
+
 @Composable
-private fun StatusPill(text: String, pulsing: Boolean) {
+private fun StatusPill(text: String, pulsing: Boolean, warn: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.clip(CircleShape).background(scheme.background).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.clip(CircleShape).background(if (warn) scheme.errorContainer else scheme.background).padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (pulsing) PulseDot(scheme.primary)
-        Text(text, style = MaterialTheme.typography.labelSmall)
+        Text(text, style = MaterialTheme.typography.labelSmall, color = if (warn) scheme.onErrorContainer else scheme.onSurface)
     }
 }
 
 private fun LazyListScope.cockpit(
     active: WalkState.Active,
     state: WalkUiState,
+    onTurnOnLocation: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
 ) {
     val snapshot = active.snapshot
     item { RouteCard(active, state.calibration) }
+    if (!active.locationOn) item { LocationOffBanner(onTurnOnLocation) }
+    if (active.locationOn && !active.hasFix && !snapshot.paused && snapshot.elapsedMillis > SEARCH_HINT_MILLIS) {
+        item {
+            Text(
+                "Still searching for GPS. Go outdoors or near a window for a better signal.",
+                Modifier.padding(horizontal = 20.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
     item {
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -221,6 +258,7 @@ private fun RouteCard(active: WalkState.Active, calibration: Float) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     when {
                         snapshot.paused -> Chip("PAUSED", pulsing = false)
+                        !active.locationOn -> Chip("GPS OFF", pulsing = false, warn = true)
                         active.hasFix -> Chip("LIVE GPS", pulsing = true)
                         else -> Chip("SEARCHING GPS", pulsing = true)
                     }
@@ -243,15 +281,31 @@ private fun RouteCard(active: WalkState.Active, calibration: Float) {
 }
 
 @Composable
-private fun Chip(text: String, pulsing: Boolean) {
+private fun Chip(text: String, pulsing: Boolean, warn: Boolean = false) {
     val scheme = MaterialTheme.colorScheme
     Row(
-        Modifier.clip(CircleShape).background(scheme.card.copy(alpha = 0.86f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        Modifier.clip(CircleShape).background(if (warn) scheme.errorContainer else scheme.card.copy(alpha = 0.86f)).padding(horizontal = 10.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (pulsing) PulseDot(scheme.primary)
-        Text(text, style = MaterialTheme.typography.labelSmall)
+        Text(text, style = MaterialTheme.typography.labelSmall, color = if (warn) scheme.onErrorContainer else scheme.onSurface)
+    }
+}
+
+@Composable
+private fun LocationOffBanner(onTurnOn: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(Modifier.padding(horizontal = 16.dp).fillMaxWidth(), shape = RoundedCornerShape(22.dp), color = scheme.errorContainer) {
+        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Location is off. Distance and pace stop updating until you turn it back on.",
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge,
+                color = scheme.onErrorContainer,
+            )
+            TextButton(onClick = onTurnOn) { Text("Turn on", color = scheme.onErrorContainer, fontWeight = FontWeight.ExtraBold) }
+        }
     }
 }
 
@@ -316,3 +370,5 @@ private fun WalkRow(walk: WalkSummary, onOpen: (Long) -> Unit) {
 
 fun formatWalkDate(millis: Long, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String =
     Instant.ofEpochMilli(millis).atZone(zone).format(DateTimeFormatter.ofPattern("EEE, d MMM · HH:mm", locale))
+
+private const val SEARCH_HINT_MILLIS = 20_000L

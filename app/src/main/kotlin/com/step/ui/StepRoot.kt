@@ -1,6 +1,5 @@
 package com.step.ui
 
-import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
@@ -10,6 +9,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +45,7 @@ import com.step.ui.onboarding.OnboardingContent
 import com.step.ui.settings.BackgroundSettingsLauncher
 import com.step.ui.settings.SettingsContent
 import com.step.ui.settings.SettingsViewModel
+import com.step.ui.settings.SystemSettings
 import com.step.tracking.TrackingStarter
 import com.step.ui.components.BottomSheetOverlay
 import com.step.ui.shell.SettingsSheet
@@ -53,6 +58,8 @@ import com.step.ui.walk.WalkContent
 import com.step.ui.walk.WalkDetailSheet
 import com.step.ui.walk.WalkDetailViewModel
 import com.step.ui.walk.WalkViewModel
+import com.step.walk.AndroidLocationAccess
+import com.step.walk.LocationReadiness
 import com.step.walk.WalkState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -224,29 +231,64 @@ private fun HistoryRoute(container: AppContainer, padding: PaddingValues, onDeta
 }
 
 @Composable
-private fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWalk: (Long) -> Unit) {
+internal fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWalk: (Long) -> Unit) {
     val context = LocalContext.current
-    var locationGranted by remember { mutableStateOf(TrackingStarter.hasLocationPermission(context)) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var blocked by rememberSaveable { mutableStateOf(false) }
+    var askToTurnOn by rememberSaveable { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
+    val gpsOn by remember(context) { AndroidLocationAccess.gpsEnabledChanges(context) }
+        .collectAsStateWithLifecycle(AndroidLocationAccess.gpsEnabled(context))
+    val readiness = remember(refresh, gpsOn, blocked) { AndroidLocationAccess.readiness(context, blocked, gpsOn) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        locationGranted = TrackingStarter.hasLocationPermission(context)
+        blocked = AndroidLocationAccess.permissionBlocked(context)
+        refresh++
     }
     val viewModel = viewModel<WalkViewModel>(factory = viewModelFactory {
         initializer { WalkViewModel(container.walkRecorder, container.walks, container.profiles, container.strideCalibration) }
     })
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val openLocationSettings = { SystemSettings.open(context, SystemSettings.locationSource()) }
     WalkContent(
         state = state,
-        locationGranted = locationGranted,
-        onRequestLocation = {
-            launcher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        readiness = readiness,
+        onPrimary = {
+            when (readiness) {
+                LocationReadiness.READY -> if (viewModel.start()) TrackingStarter.startWalkService(context)
+                LocationReadiness.SERVICES_OFF -> askToTurnOn = true
+                LocationReadiness.NEEDS_PERMISSION -> launcher.launch(AndroidLocationAccess.permissions)
+                LocationReadiness.NEEDS_PRECISE ->
+                    if (blocked) SystemSettings.open(context, SystemSettings.appDetails(context)) else launcher.launch(AndroidLocationAccess.permissions)
+                LocationReadiness.PERMISSION_BLOCKED -> SystemSettings.open(context, SystemSettings.appDetails(context))
+                LocationReadiness.NO_GPS -> Unit
+            }
         },
-        onStart = { if (viewModel.start()) TrackingStarter.startWalkService(context) },
+        onTurnOnLocation = openLocationSettings,
         onPause = { viewModel.pause() },
         onResume = { viewModel.resume() },
         onStop = { viewModel.stop { saved -> if (saved != null) onOpenWalk(saved) } },
         onOpenWalk = onOpenWalk,
         contentPadding = padding,
         modifier = Modifier.fillMaxSize(),
+    )
+    if (askToTurnOn) {
+        LocationOffDialog(onTurnOn = { askToTurnOn = false; openLocationSettings() }, onDismiss = { askToTurnOn = false })
+    }
+}
+
+@Composable
+private fun LocationOffDialog(onTurnOn: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Turn on location?") },
+        text = {
+            Text(
+                "Step needs your phone's location (GPS) to track a walk's distance, pace and route. " +
+                    "Location is off, or set to a mode that does not use GPS."
+            )
+        },
+        confirmButton = { TextButton(onClick = onTurnOn) { Text("Turn on") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Not now") } },
     )
 }
 

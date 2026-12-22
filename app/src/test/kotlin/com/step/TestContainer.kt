@@ -20,11 +20,12 @@ fun testContainer(
     db: StepDatabase,
     profiles: ProfileRepository,
     sensor: FakeStepSensorSource = FakeStepSensorSource(),
+    location: FakeLocationSource = FakeLocationSource(),
 ): AppContainer {
     val steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles)
     val walks = WalkRepository(db.walkDao())
     val calibration = StrideCalibrationUpdater(walks, profiles)
-    val recorder = WalkRecorder(FakeLocationSource(), sensor, walks, profiles, calibration, CoroutineScope(Dispatchers.Default))
+    val recorder = WalkRecorder(location, sensor, walks, profiles, calibration, CoroutineScope(Dispatchers.Default))
     return AppContainer(
         profiles, steps, sensor, TrackingController(sensor, steps),
         HealthConnectSync(FakeHealthDataSource(), db.healthDao(), profiles), walks, recorder, calibration,

@@ -30,9 +30,17 @@ class WalkNotificationBuilder(
             .build()
 
     fun build(channelId: String, state: WalkState.Active, palette: WidgetPalette): Notification {
-        if (!state.hasFix) return placeholder(channelId, palette)
         val paused = state.snapshot.paused
         val toggle = if (paused) R.string.walk_action_resume to WalkSessionService.ACTION_RESUME else R.string.walk_action_pause to WalkSessionService.ACTION_PAUSE
+        if (!state.locationOn) {
+            return base(channelId, palette)
+                .setContentTitle(context.getString(R.string.walk_location_off))
+                .setContentText(context.getString(R.string.walk_location_off_text, Formatters.steps(state.steps)))
+                .addAction(action(toggle.first, toggle.second))
+                .addAction(action(R.string.walk_action_stop, WalkSessionService.ACTION_STOP))
+                .build()
+        }
+        if (!state.hasFix) return placeholder(channelId, palette)
         return base(channelId, palette)
             .setContentTitle(title(state))
             .setContentText(text(state))
