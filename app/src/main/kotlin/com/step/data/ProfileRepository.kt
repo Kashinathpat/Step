@@ -61,6 +61,8 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
 
     val stepNotification: Flow<Boolean> = store.data.map { it[STEP_NOTIFICATION] ?: true }
 
+    val autoPause: Flow<Boolean> = store.data.map { it[AUTO_PAUSE] ?: true }
+
     val onboarded: Flow<Boolean> = store.data.map { it[ONBOARDED] == 1 }
 
     suspend fun current(): Profile = profile.first()
@@ -119,6 +121,10 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         store.edit { it[STEP_NOTIFICATION] = enabled }
     }
 
+    suspend fun setAutoPause(enabled: Boolean) {
+        store.edit { it[AUTO_PAUSE] = enabled }
+    }
+
     suspend fun markOnboarded() {
         store.edit { it[ONBOARDED] = 1 }
     }
@@ -139,6 +145,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val ACCENT = stringPreferencesKey("accent")
         val MOTION_MODE = stringPreferencesKey("motion_mode")
         val WIDGET_PULSE_STRIP = booleanPreferencesKey("widget_pulse_strip")
+        val AUTO_PAUSE = booleanPreferencesKey("auto_pause")
         val STEP_NOTIFICATION = booleanPreferencesKey("step_notification")
 
         // Accent names saved by versions before 1.3.0.

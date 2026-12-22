@@ -3,16 +3,23 @@ package com.step.ui.walk
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.step.data.ProfileRepository
+import com.step.data.StepRepository
 import com.step.data.WalkRepository
 import com.step.data.WalkSessionEntity
 import com.step.domain.CalibrationInfo
+import com.step.domain.CalorieModel
+import com.step.domain.GoalProgress
 import com.step.domain.Split
 import com.step.domain.SpeedPoint
+import com.step.domain.StrideModel
 import com.step.domain.TrackPoint
 import com.step.domain.WalkMath
+import com.step.domain.WalkTarget
+import com.step.domain.WalkTargets
 import com.step.walk.StrideCalibrationUpdater
 import com.step.walk.WalkRecorder
 import com.step.walk.WalkState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,10 +39,14 @@ data class WalkSummary(
 data class WalkUiState(
     val active: WalkState.Active? = null,
     val recent: List<WalkSummary> = emptyList(),
-    val calibration: Float = 1f,
     val calibrationInfo: CalibrationInfo = CalibrationInfo.NONE,
     val manualStride: Boolean = false,
-)
+    val strideCm: Double = 0.0,
+    val goal: GoalProgress = GoalProgress(0, 8_000),
+    val target: WalkTarget = WalkTarget.GOAL,
+) {
+    val usualPace: Long get() = WalkTargets.usualPace(recent.map { it.paceMillisPerKm })
+}
 
 fun WalkSessionEntity.toSummary() = WalkSummary(
     id = id,
@@ -48,26 +59,42 @@ fun WalkSessionEntity.toSummary() = WalkSummary(
 
 class WalkViewModel(
     private val recorder: WalkRecorder,
-    walks: WalkRepository,
+    private val walks: WalkRepository,
     profiles: ProfileRepository,
     calibration: StrideCalibrationUpdater,
+    steps: StepRepository,
 ) : ViewModel() {
-    val state: StateFlow<WalkUiState> = combine(
-        recorder.state,
+    private val target = MutableStateFlow(WalkTarget.GOAL)
+    private val routes = mutableMapOf<Long, List<TrackPoint>>()
+
+    private val idle: Flow<WalkUiState> = combine(
         walks.observeSessions(),
         profiles.profile,
         calibration.observeInfo(),
-    ) { walk, sessions, profile, info ->
+        steps.observeToday(),
+        target,
+    ) { sessions, profile, info, today, target ->
+        val goal = GoalProgress(today.steps, profile.dailyGoal)
         WalkUiState(
-            active = walk as? WalkState.Active,
             recent = sessions.map { it.toSummary() },
-            calibration = profile.strideCalibration,
             calibrationInfo = info,
             manualStride = profile.manualStrideCm != null,
+            strideCm = StrideModel.strideMeters(profile, StrideModel.DEFAULT_CADENCE) * 100,
+            goal = goal,
+            target = target.orNoneIfMet(goal),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WalkUiState())
+    }
 
-    fun start(): Boolean = recorder.start()
+    val state: StateFlow<WalkUiState> = combine(recorder.state, idle) { walk, idle -> idle.copy(active = walk as? WalkState.Active) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WalkUiState())
+
+    fun setTarget(value: WalkTarget) {
+        target.value = value
+    }
+
+    suspend fun route(id: Long): List<TrackPoint> = routes.getOrPut(id) { walks.points(id) }
+
+    fun start(): Boolean = recorder.start(state.value.target)
 
     fun pause(): Boolean = recorder.pause()
 
@@ -84,13 +111,10 @@ data class WalkDetailState(
     val splits: List<Split> = emptyList(),
     val speed: List<SpeedPoint> = emptyList(),
     val route: List<TrackPoint> = emptyList(),
+    val kcal: Double = 0.0,
 )
 
-class WalkDetailViewModel(
-    private val id: Long,
-    private val walks: WalkRepository,
-    private val calibration: StrideCalibrationUpdater,
-) : ViewModel() {
+class WalkDetailViewModel(id: Long, walks: WalkRepository, profiles: ProfileRepository) : ViewModel() {
     private val mutable = MutableStateFlow(WalkDetailState())
     val state: StateFlow<WalkDetailState> = mutable
 
@@ -98,21 +122,17 @@ class WalkDetailViewModel(
         viewModelScope.launch {
             val session = walks.session(id)
             val points = if (session == null) emptyList() else walks.points(id)
+            val weight = profiles.current().weightKg
             mutable.value = WalkDetailState(
                 loading = false,
                 session = session,
                 splits = WalkMath.splits(points),
                 speed = WalkMath.speedProfile(points),
                 route = points,
+                kcal = session?.let {
+                    CalorieModel.netKcal(StrideModel.cadence(it.steps, it.movingMillis), it.movingMillis, it.distanceMeters, weight)
+                } ?: 0.0,
             )
-        }
-    }
-
-    fun delete(onDone: () -> Unit) {
-        viewModelScope.launch {
-            walks.delete(id)
-            calibration.apply()
-            onDone()
         }
     }
 }

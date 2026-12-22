@@ -8,7 +8,6 @@ import com.step.domain.Accent
 
 data class StepExtraColors(
     val accentMid: Color,
-    val primarySoft: Color,
     val waveBase1: Color,
     val waveBase2: Color,
     val waveOverflow1: Color,
@@ -79,7 +78,6 @@ object StepPalettes {
         val tertiary = Color(t.tertiary)
         return StepExtraColors(
             accentMid = Color(t.accentMid),
-            primarySoft = primary.copy(alpha = if (dark) 0.14f else 0.12f),
             waveBase1 = primary.copy(alpha = if (dark) 0.22f else 0.32f),
             waveBase2 = primary.copy(alpha = if (dark) 0.26f else 0.22f),
             waveOverflow1 = tertiary.copy(alpha = if (dark) 0.28f else 0.32f),

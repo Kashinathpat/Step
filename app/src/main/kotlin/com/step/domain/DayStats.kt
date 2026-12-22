@@ -47,11 +47,7 @@ object DayStatsCalculator {
             val cadence = StrideModel.cadence(m.steps, m.activeMillis)
             val d = StrideModel.distanceMeters(profile, m.steps, cadence)
             distance += d
-            kcal += if (cadence >= StrideModel.RUNNING_CADENCE) {
-                CalorieModel.runningNetKcal(d, profile.weightKg)
-            } else {
-                CalorieModel.walkingNetKcal(cadence, effectiveActiveMillis(m), profile.weightKg)
-            }
+            kcal += CalorieModel.netKcal(cadence, effectiveActiveMillis(m), d, profile.weightKg)
             segments += Segment(d, m.activeMillis)
         }
         return DayStats(

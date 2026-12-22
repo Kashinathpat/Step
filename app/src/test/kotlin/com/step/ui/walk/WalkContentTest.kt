@@ -1,5 +1,10 @@
 package com.step.ui.walk
 
+import com.step.domain.WalkTarget
+import com.step.domain.GoalProgress
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -35,6 +40,7 @@ class WalkContentTest {
     val rule = createComposeRule()
 
     private var primary = 0
+    private var target: WalkTarget? = null
     private var turnedOn = 0
     private var paused = 0
     private var resumed = 0
@@ -60,12 +66,10 @@ class WalkContentTest {
             WalkContent(
                 state = state,
                 readiness = readiness,
-                onPrimary = { primary++ },
-                onTurnOnLocation = { turnedOn++ },
-                onPause = { paused++ },
-                onResume = { resumed++ },
-                onStop = { stopped++ },
-                onOpenWalk = { opened = it },
+                actions = WalkActions(
+                    { primary++ }, { target = it }, { turnedOn++ }, { paused++ }, { resumed++ }, { stopped++ }, { opened = it },
+                ),
+                loadRoute = { route },
                 contentPadding = PaddingValues(),
             )
         }
@@ -74,18 +78,27 @@ class WalkContentTest {
     private val summary = WalkSummary(7, 1_800_000_000_000, 2_340.0, 1_500_000, 3_100, 640_000)
 
     private fun active(isPaused: Boolean = false, hasFix: Boolean = true, snapshot: WalkSnapshot = snapshot(isPaused = isPaused)) =
-        WalkUiState(active = WalkState.Active(snapshot, steps = 1_620, hasFix = hasFix, startMillis = 0), calibration = 1.03f)
+        WalkUiState(active = WalkState.Active(snapshot, steps = 1_620, hasFix = hasFix, startMillis = 0), goal = GoalProgress(9_606, 8_000))
+
+    private val idle = WalkUiState(goal = GoalProgress(6_543, 8_000), strideCm = 76.14)
 
     @Test
-    fun idleOffersStartWhenLocationGranted() {
-        show(WalkUiState())
-        rule.onNodeWithText("GPS Ready").assertIsDisplayed()
-        rule.onNodeWithText("Stride x1.00").assertIsDisplayed()
-        rule.onNodeWithText("Track a walk with GPS").assertIsDisplayed()
-        rule.onNodeWithText("Stride calibration x1.00 - Not calibrated yet").assertIsDisplayed()
-        rule.onNodeWithText("A GPS walk of 300 m or more tunes your stride.").assertIsDisplayed()
+    fun idleOffersTargetsAndStart() {
+        show(idle)
+        rule.onNodeWithText("GPS ready").assertIsDisplayed()
+        rule.onNodeWithText("Finish my goal").assertIsSelected()
+        rule.onNodeWithText("1,457 steps, 15 min").assertIsDisplayed()
+        rule.onNodeWithText("3 km").performClick()
+        assertEquals(WalkTarget.THREE_KM, target)
         rule.onNodeWithText("Start walk").performClick()
         assertEquals(1, primary)
+    }
+
+    @Test
+    fun aMetGoalIsNotOfferedAsATarget() {
+        show(idle.copy(goal = GoalProgress(9_000, 8_000), target = WalkTarget.NONE))
+        rule.onNodeWithText("Finish my goal").assertDoesNotExist()
+        rule.onNodeWithText("Just walk").assertIsSelected()
     }
 
     @Test
@@ -142,8 +155,8 @@ class WalkContentTest {
     fun liveWalkWithLocationOffShowsAWarningChipAndBanner() {
         val base = active()
         show(base.copy(active = base.active!!.copy(locationOn = false)))
-        rule.onNodeWithText("GPS OFF").assertIsDisplayed()
-        rule.onNodeWithText("LIVE GPS").assertDoesNotExist()
+        rule.onNodeWithText("GPS off").assertIsDisplayed()
+        rule.onNodeWithText("Walking").assertDoesNotExist()
         rule.onNodeWithText("Location is off. Distance and pace stop updating until you turn it back on.").assertIsDisplayed()
         rule.onNodeWithText("Turn on").performClick()
         assertEquals(1, turnedOn)
@@ -152,7 +165,7 @@ class WalkContentTest {
     @Test
     fun liveWalkWithLocationOnHasNoBanner() {
         show(active())
-        rule.onNodeWithText("GPS OFF").assertDoesNotExist()
+        rule.onNodeWithText("GPS off").assertDoesNotExist()
         rule.onNodeWithText("Turn on").assertDoesNotExist()
     }
 
@@ -160,7 +173,7 @@ class WalkContentTest {
     fun pausedWalkStillShowsTheLocationBannerWhenLocationIsOff() {
         val base = active(isPaused = true)
         show(base.copy(active = base.active!!.copy(locationOn = false)))
-        rule.onNodeWithText("PAUSED").assertIsDisplayed()
+        rule.onNodeWithText("Paused").assertIsDisplayed()
         rule.onNodeWithText("Turn on").assertIsDisplayed()
     }
 
@@ -183,58 +196,68 @@ class WalkContentTest {
     }
 
     @Test
-    fun calibrationConfidenceIsShown() {
-        show(WalkUiState(calibration = 1.06f, calibrationInfo = CalibrationInfo(4, 96, 112, Confidence.MEDIUM)))
-        rule.onNodeWithText("Stride x1.06").assertIsDisplayed()
-        rule.onNodeWithText("Stride calibration x1.06 - Fairly reliable").assertIsDisplayed()
-        rule.onNodeWithText("From 4 walks, at 96 to 112 steps/min.").assertIsDisplayed()
+    fun theStrideCardShowsLengthAndReliability() {
+        show(idle.copy(calibrationInfo = CalibrationInfo(4, 96, 112, Confidence.MEDIUM)))
+        rule.onNodeWithText("Stride 76.1 cm").assertIsDisplayed()
+        rule.onNodeWithText("Fairly reliable, from 4 walks").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Reliability 2 of 3").assertIsDisplayed()
     }
 
     @Test
     fun customStrideIsExplained() {
-        show(WalkUiState(manualStride = true))
-        rule.onNodeWithText("Custom stride").assertIsDisplayed()
-        rule.onNodeWithText("Using your custom stride, so walks will not change it.").assertIsDisplayed()
+        show(idle.copy(manualStride = true))
+        rule.onNodeWithText("Your own setting, so walks do not change it.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Reliability", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun recentWalksAreListedAndOpenable() {
-        show(WalkUiState(recent = listOf(summary)))
-        rule.onNodeWithText("Recent walks").assertIsDisplayed()
-        rule.onNodeWithText("Tap for route").assertIsDisplayed()
-        rule.onNodeWithText("25:00 \u00B7 10:40 /km").assertIsDisplayed()
+        show(idle.copy(recent = listOf(summary, summary.copy(id = 8, distanceMeters = 1_000.0))))
+        rule.onNodeWithText("2 tracked, 3.34 km").assertIsDisplayed()
+        rule.onAllNodesWithText("25:00 \u00B7 10:40 /km").assertCountEquals(2)
         rule.onNodeWithText("2.34 km").performClick()
         assertEquals(7L, opened)
     }
 
     @Test
-    fun noRecentWalksHidesTheList() {
-        show(WalkUiState())
-        rule.onNodeWithText("Recent walks").assertDoesNotExist()
+    fun withoutWalksTheListExplainsItself() {
+        show(idle)
+        rule.onNodeWithText("No walks yet").assertIsDisplayed()
     }
 
     @Test
     fun activeWalkShowsLiveNumbersAndTheRoute() {
         show(active())
-        rule.onNodeWithContentDescription("1.25").assertIsDisplayed()
-        rule.onNodeWithText("kilometers").assertIsDisplayed()
-        rule.onNodeWithText("x1.03").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Time 10:05").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Pace 7:00 /km").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Avg pace 8:00 /km").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Steps 1,620").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Route map").assertIsDisplayed()
-        rule.onNodeWithText("LIVE GPS").assertIsDisplayed()
-        rule.onNodeWithText("\u00B15m").assertIsDisplayed()
-        rule.onNodeWithText("Km 1").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Speed over distance chart").assertIsDisplayed()
+        rule.onNodeWithContentDescription("1.25 km").assertIsDisplayed()
+        listOf("10:05", "7:00", "8:00", "1,620", "Walking", "GPS \u00B15 m", "9,606 steps today", "1,606 over goal", "Km 1").forEach {
+            rule.onNodeWithText(it).assertIsDisplayed()
+        }
+        rule.onNodeWithContentDescription("Walk route").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Speed along the walk").assertIsDisplayed()
+        rule.onNodeWithText("Start walk").assertDoesNotExist()
+    }
+
+    @Test
+    fun theLiveWalkFollowsItsTarget() {
+        val base = active()
+        show(base.copy(active = base.active!!.copy(target = WalkTarget.THREE_KM)))
+        rule.onNodeWithText("3 km walk").assertIsDisplayed()
+        rule.onNodeWithText("1.75 km left").assertIsDisplayed()
+    }
+
+    @Test
+    fun anAutomaticPauseSaysSo() {
+        val base = active(isPaused = true)
+        show(base.copy(active = base.active!!.copy(autoPaused = true)))
+        rule.onNodeWithText("Auto-paused").assertIsDisplayed()
+        rule.onNodeWithText("Resume").assertIsDisplayed()
     }
 
     @Test
     fun activeWalkWithoutFixIsSearching() {
-        show(active(hasFix = false, snapshot = snapshot(0.0, null, accuracy = null)))
-        rule.onNodeWithText("SEARCHING GPS").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Pace --:-- /km").assertIsDisplayed()
+        show(active(hasFix = false, snapshot = snapshot(currentPace = null)))
+        rule.onNodeWithText("Searching GPS").assertIsDisplayed()
+        rule.onNodeWithText("\u2013").assertIsDisplayed()
     }
 
     @Test
@@ -247,8 +270,8 @@ class WalkContentTest {
     @Test
     fun pausedWalkShowsPausedAndResumes() {
         show(active(isPaused = true))
-        rule.onNodeWithText("PAUSED").assertIsDisplayed()
-        rule.onNodeWithText("LIVE GPS").assertDoesNotExist()
+        rule.onNodeWithText("Paused").assertIsDisplayed()
+        rule.onNodeWithText("Walking").assertDoesNotExist()
         rule.onNodeWithText("Resume").performClick()
         assertEquals(1, resumed)
         assertEquals(0, paused)
@@ -257,7 +280,7 @@ class WalkContentTest {
     @Test
     fun stoppingIsAccessibleWithoutHolding() {
         show(active())
-        rule.onNodeWithContentDescription("Hold to stop and save").performSemanticsAction(SemanticsActions.OnLongClick)
+        rule.onNodeWithContentDescription("Hold to finish").performSemanticsAction(SemanticsActions.OnLongClick)
         assertEquals(1, stopped)
     }
 }
@@ -272,6 +295,13 @@ class CalibrationTextTest {
     }
 
     @Test
+    fun sourceCountsTheWalks() {
+        assertEquals("Not measured yet. Walk 300 m or more.", calibrationSource(CalibrationInfo.NONE))
+        assertEquals("Rough estimate, from 1 walk", calibrationSource(CalibrationInfo(1, 100, 100, Confidence.LOW)))
+        assertEquals("Well calibrated, from 16 walks", calibrationSource(CalibrationInfo(16, 97, 123, Confidence.HIGH)))
+    }
+
+    @Test
     fun detailDescribesWalksAndPaceRange() {
         assertEquals("A GPS walk of 300 m or more tunes your stride.", calibrationDetail(CalibrationInfo.NONE))
         assertEquals("From 1 walk, at about 102 steps/min.", calibrationDetail(CalibrationInfo(1, 102, 102, Confidence.LOW)))
@@ -281,67 +311,51 @@ class CalibrationTextTest {
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h3000dp")
-class WalkDetailSheetTest {
+class WalkDetailContentTest {
     @get:Rule
     val rule = createComposeRule()
-
-    private var closes = 0
-    private var deletes = 0
 
     private val session = WalkSessionEntity(
         id = 3, startMillis = 1_800_000_000_000, endMillis = 1_800_001_500_000, distanceMeters = 2_340.0,
         steps = 3_100, movingMillis = 1_450_000, calibratedTo = 1.04f,
     )
 
+    private val shown = WalkDetailState(
+        loading = false, session = session, kcal = 141.4,
+        route = (0..6).map { TrackPoint(it * 10_000L, 12.0 + it * 0.0001, 77.0, it * 12.0) },
+        splits = listOf(Split(1, 1000.0, 600_000, true), Split(2, 1000.0, 620_000, true), Split(3, 340.0, 200_000, false)),
+        speed = listOf(SpeedPoint(100.0, 6.0), SpeedPoint(200.0, 6.2)),
+    )
+    private var backs = 0
+    private var deletes = 0
+
     private fun show(state: WalkDetailState) = rule.setContent {
-        StepTheme { androidx.compose.foundation.layout.Column { WalkDetailSheet(state, { closes++ }, { deletes++ }) } }
-    }
-
-    private val route = (0..6).map { TrackPoint(it * 10_000L, 12.0 + it * 0.0001, 77.0, it * 12.0) }
-
-    @Test
-    fun showsRouteSummaryStrideAndSplits() {
-        show(
-            WalkDetailState(
-                loading = false, session = session, route = route,
-                splits = listOf(Split(1, 1000.0, 600_000, true), Split(2, 1000.0, 620_000, true), Split(3, 340.0, 200_000, false)),
-                speed = listOf(SpeedPoint(100.0, 6.0), SpeedPoint(200.0, 6.2)),
-            )
-        )
-        rule.onNodeWithText("2.34 km walk").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Route map").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Duration 25:00").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Avg pace 10:20 /km").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Distance 2.34 km").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Steps 3,100").assertIsDisplayed()
-        rule.onNodeWithText("Measured stride: 75 cm").assertIsDisplayed()
-        rule.onNodeWithText("Your stride calibration was updated to x1.04.").assertIsDisplayed()
-        rule.onNodeWithText("Km 2").assertIsDisplayed()
+        StepTheme { WalkDetailContent(state, { backs++ }, { deletes++ }, PaddingValues()) }
     }
 
     @Test
-    fun uncalibratedWalkExplainsWhy() {
-        show(WalkDetailState(loading = false, session = session.copy(calibratedTo = null)))
-        rule.onNodeWithText("This walk was too short or irregular to adjust your stride calibration.").assertIsDisplayed()
+    fun showsTheRouteTotalsSplitsAndStride() {
+        show(shown)
+        rule.onNodeWithContentDescription("2.34 km").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Walk route").assertIsDisplayed()
+        listOf("25:00", "duration", "moving pace /km", "3,100", "141", "calories", "Km 2", "Stride 75.5 cm", "This walk fine-tuned your all-day distance.").forEach {
+            rule.onNodeWithText(it).assertIsDisplayed()
+        }
     }
 
     @Test
-    fun deleteAsksForConfirmation() {
-        show(WalkDetailState(loading = false, session = session))
+    fun anUnusableWalkExplainsWhy() {
+        show(shown.copy(session = session.copy(calibratedTo = null)))
+        rule.onNodeWithText("Too short or uneven to tune your all-day distance.").assertIsDisplayed()
+    }
+
+    @Test
+    fun backAndDeleteAreReported() {
+        show(shown)
         rule.onNodeWithContentDescription("Delete walk").performClick()
-        rule.onNodeWithText("Delete this walk?").assertIsDisplayed()
-        rule.onNodeWithText("Cancel").performClick()
-        assertEquals(0, deletes)
-        rule.onNodeWithContentDescription("Delete walk").performClick()
-        rule.onNodeWithText("Delete").performClick()
+        rule.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, deletes)
-    }
-
-    @Test
-    fun closeButtonCloses() {
-        show(WalkDetailState(loading = false, session = session))
-        rule.onNodeWithContentDescription("Close").performClick()
-        assertEquals(1, closes)
+        assertEquals(1, backs)
     }
 
     @Test
@@ -354,20 +368,14 @@ class WalkDetailSheetTest {
     @Test
     fun loadingState() {
         show(WalkDetailState())
-        rule.onNodeWithText("Loading...").assertIsDisplayed()
+        rule.onNodeWithText("Loading\u2026").assertIsDisplayed()
     }
 }
 
 class WalkFormattingTest {
     @Test
-    fun speedLabelsMarkStartMiddleAndEnd() {
-        val profile = List(5) { SpeedPoint((it + 1) * 100.0, 6.0) }
-        assertEquals(listOf("0.10", "", "0.30", "", "0.50"), speedLabels(profile))
-    }
-
-    @Test
-    fun walkDateFormat() {
-        assertEquals("Thu, 15 Jan \u00B7 08:00", formatWalkDate(1_768_464_000_000, ZoneId.of("UTC"), Locale.US))
+    fun walkDates() {
+        assertEquals("Thu, 15 Jan, 08:00", walkTime(1_768_464_000_000, "EEE, d MMM, HH:mm", ZoneId.of("UTC"), Locale.US))
     }
 
     @Test

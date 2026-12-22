@@ -4,14 +4,15 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
@@ -49,14 +50,14 @@ import com.step.ui.settings.SettingsContent
 import com.step.ui.settings.SettingsViewModel
 import com.step.ui.settings.SystemSettings
 import com.step.tracking.TrackingStarter
-import com.step.ui.components.BottomSheetOverlay
 import com.step.ui.shell.SettingsSheet
 import com.step.ui.shell.StepShell
 import com.step.ui.shell.Tab
 import com.step.ui.today.TodayContent
 import com.step.ui.today.TodayViewModel
 import com.step.ui.walk.WalkContent
-import com.step.ui.walk.WalkDetailSheet
+import com.step.ui.walk.WalkActions
+import com.step.ui.walk.WalkDetailContent
 import com.step.ui.walk.WalkDetailViewModel
 import com.step.ui.walk.WalkViewModel
 import com.step.walk.AndroidLocationAccess
@@ -132,39 +133,45 @@ private fun MainShell(
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var openDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    var walkSheet by rememberSaveable { mutableStateOf<Long?>(null) }
+    var openWalk by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(openTodayRequest) {
         if (openTodayRequest) {
             tab = Tab.Today
             settingsOpen = false
             openDay = null
-            walkSheet = null
+            openWalk = null
             onOpenTodayHandled()
         }
     }
-    var lastSheet by remember { mutableStateOf(0L) }
-    walkSheet?.let { lastSheet = it }
     val walk by container.walkRecorder.state.collectAsStateWithLifecycle()
     val banner = (walk as? WalkState.Active)?.takeIf { tab != Tab.Walk }?.let { walkBannerText(it) }
     val now by produceMinuteClock()
     val today = now.toLocalDate()
     val locale = LocalConfiguration.current.locales[0]
     val pages = rememberSaveableStateHolder()
+    val fullPage = openDay != null || openWalk != null
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
         StepShell(
             tab = tab,
-            onTabChange = { tab = it; openDay = null },
-            title = if (openDay != null) null else tab.label,
+            onTabChange = { tab = it; openDay = null; openWalk = null },
+            title = tab.label.takeUnless { fullPage || (tab == Tab.Walk && walk is WalkState.Active) },
+            showNav = !fullPage,
             subtitle = if (tab == Tab.Today) today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)) else null,
             onOpenSettings = { settingsOpen = true },
             walkBanner = banner,
-            onBannerClick = { tab = Tab.Walk; openDay = null },
+            onBannerClick = { tab = Tab.Walk; openDay = null; openWalk = null },
             snackbar = snackbar,
         ) { padding ->
             val day = openDay?.let(LocalDate::ofEpochDay)
-            if (day != null) {
+            val walkId = openWalk
+            if (walkId != null) {
+                WalkDetailRoute(container, walkId, padding, onBack = { openWalk = null }) {
+                    openWalk = null
+                    scope.launch { deleteWithUndo(container, walkId, snackbar) }
+                }
+            } else if (day != null) {
                 DayRoute(container, day, day == today, padding) { openDay = null }
             } else {
                 pages.SaveableStateProvider(tab) {
@@ -175,15 +182,21 @@ private fun MainShell(
                             onStartWalk = if (walk is WalkState.Active) null else ({ tab = Tab.Walk }),
                         )
                         Tab.History -> HistoryRoute(container, padding) { openDay = it.toEpochDay() }
-                        Tab.Walk -> WalkRoute(container, padding, { walkSheet = it }) { scope.launch { snackbar.showSnackbar("Too short to save") } }
+                        Tab.Walk -> WalkRoute(container, padding, { openWalk = it }) { scope.launch { snackbar.showSnackbar("Too short to save") } }
                     }
                 }
             }
         }
         SettingsSheet(settingsOpen, { settingsOpen = false }) { padding -> SettingsRoute(container, padding) }
-        BottomSheetOverlay(visible = walkSheet != null, onDismiss = { walkSheet = null }) {
-            WalkDetailRoute(container, lastSheet) { walkSheet = null }
-        }
+    }
+}
+
+private suspend fun deleteWithUndo(container: AppContainer, id: Long, snackbar: SnackbarHostState) {
+    val removed = container.walks.remove(id) ?: return
+    container.strideCalibration.apply()
+    if (snackbar.showSnackbar("Walk deleted", "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+        container.walks.restore(removed)
+        container.strideCalibration.apply()
     }
 }
 
@@ -259,29 +272,33 @@ internal fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWa
         refresh++
     }
     val viewModel = viewModel<WalkViewModel>(factory = viewModelFactory {
-        initializer { WalkViewModel(container.walkRecorder, container.walks, container.profiles, container.strideCalibration) }
+        initializer { WalkViewModel(container.walkRecorder, container.walks, container.profiles, container.strideCalibration, container.steps) }
     })
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openLocationSettings = { SystemSettings.open(context, SystemSettings.locationSource()) }
     WalkContent(
         state = state,
         readiness = readiness,
-        onPrimary = {
-            when (readiness) {
-                LocationReadiness.READY -> if (viewModel.start()) TrackingStarter.startWalkService(context)
-                LocationReadiness.SERVICES_OFF -> askToTurnOn = true
-                LocationReadiness.NEEDS_PERMISSION -> launcher.launch(AndroidLocationAccess.permissions)
-                LocationReadiness.NEEDS_PRECISE ->
-                    if (blocked) SystemSettings.open(context, SystemSettings.appDetails(context)) else launcher.launch(AndroidLocationAccess.permissions)
-                LocationReadiness.PERMISSION_BLOCKED -> SystemSettings.open(context, SystemSettings.appDetails(context))
-                LocationReadiness.NO_GPS -> Unit
-            }
-        },
-        onTurnOnLocation = openLocationSettings,
-        onPause = { viewModel.pause() },
-        onResume = { viewModel.resume() },
-        onStop = { viewModel.stop { saved -> if (saved != null) onOpenWalk(saved) else onTooShort() } },
-        onOpenWalk = onOpenWalk,
+        loadRoute = viewModel::route,
+        actions = WalkActions(
+            onPrimary = {
+                when (readiness) {
+                    LocationReadiness.READY -> if (viewModel.start()) TrackingStarter.startWalkService(context)
+                    LocationReadiness.SERVICES_OFF -> askToTurnOn = true
+                    LocationReadiness.NEEDS_PERMISSION -> launcher.launch(AndroidLocationAccess.permissions)
+                    LocationReadiness.NEEDS_PRECISE ->
+                        if (blocked) SystemSettings.open(context, SystemSettings.appDetails(context)) else launcher.launch(AndroidLocationAccess.permissions)
+                    LocationReadiness.PERMISSION_BLOCKED -> SystemSettings.open(context, SystemSettings.appDetails(context))
+                    LocationReadiness.NO_GPS -> Unit
+                }
+            },
+            onTarget = viewModel::setTarget,
+            onTurnOnLocation = openLocationSettings,
+            onPause = { viewModel.pause() },
+            onResume = { viewModel.resume() },
+            onStop = { viewModel.stop { saved -> if (saved != null) onOpenWalk(saved) else onTooShort() } },
+            onOpenWalk = onOpenWalk,
+        ),
         contentPadding = padding,
         modifier = Modifier.fillMaxSize(),
     )
@@ -307,12 +324,13 @@ private fun LocationOffDialog(onTurnOn: () -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun ColumnScope.WalkDetailRoute(container: AppContainer, id: Long, onClose: () -> Unit) {
+private fun WalkDetailRoute(container: AppContainer, id: Long, padding: PaddingValues, onBack: () -> Unit, onDelete: () -> Unit) {
+    BackHandler(onBack = onBack)
     val viewModel = viewModel<WalkDetailViewModel>(key = "walk-$id", factory = viewModelFactory {
-        initializer { WalkDetailViewModel(id, container.walks, container.strideCalibration) }
+        initializer { WalkDetailViewModel(id, container.walks, container.profiles) }
     })
     val state by viewModel.state.collectAsStateWithLifecycle()
-    WalkDetailSheet(state, onClose = onClose, onDelete = { viewModel.delete(onClose) })
+    WalkDetailContent(state, onBack, onDelete, contentPadding = padding, modifier = Modifier.fillMaxSize())
 }
 
 @Composable
@@ -338,6 +356,7 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
     val widgetOptions by viewModel.widgetOptions.collectAsStateWithLifecycle()
     val stepNotification by viewModel.stepNotification.collectAsStateWithLifecycle()
+    val autoPause by viewModel.autoPause.collectAsStateWithLifecycle()
     val healthState by health.state.collectAsStateWithLifecycle()
     profile?.let {
         SettingsContent(
@@ -347,6 +366,8 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
             onWidgetOptionsChange = viewModel::setWidgetOptions,
             stepNotification = stepNotification,
             onStepNotificationChange = viewModel::setStepNotification,
+            autoPause = autoPause,
+            onAutoPauseChange = viewModel::setAutoPause,
             profile = it,
             onChange = viewModel::update,
             calibration = calibration,

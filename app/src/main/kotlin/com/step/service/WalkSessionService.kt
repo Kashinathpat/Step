@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -39,19 +40,29 @@ class WalkSessionService : Service() {
 
         val container = (application as StepApp).container
         scope.launch { container.profiles.appearance.collect { appearance.value = it } }
+        // Two listeners could deliver readings out of order, which looks like a reboot to the step counter.
+        scope.launch { if (!container.profiles.stepNotification.first()) container.tracking.run() }
         scope.launch {
             val started = withTimeoutOrNull(START_GRACE_MILLIS) { recorder.state.first { it is WalkState.Active } }
             if (started == null) {
                 stopSelf()
                 return@launch
             }
-            recorder.state.collect { state ->
+            recorder.state.distinctUntilChangedBy(::visibleParts).collect { state ->
                 when (state) {
                     is WalkState.Active -> notifications.notify(NOTIFICATION_ID, builder.build(CHANNEL_ID, state, palette(appearance.value)))
                     WalkState.Idle -> stopSelf()
                 }
             }
         }
+    }
+
+    // The clock ticks by itself in the notification, so only changes worth redrawing are posted.
+    private fun visibleParts(state: WalkState): Any = when (state) {
+        WalkState.Idle -> state
+        is WalkState.Active -> listOf(
+            state.snapshot.paused, state.locationOn, state.hasFix, (state.snapshot.distanceMeters / 10).toInt(), state.steps / STEPS_PER_UPDATE,
+        )
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -79,5 +90,6 @@ class WalkSessionService : Service() {
         private const val CHANNEL_ID = "walk"
         private const val NOTIFICATION_ID = 2
         private const val START_GRACE_MILLIS = 5_000L
+        private const val STEPS_PER_UPDATE = 10
     }
 }

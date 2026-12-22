@@ -61,13 +61,24 @@ class WalkRepositoryTest {
     }
 
     @Test
-    fun deleteRemovesSessionAndPoints() = runTest {
+    fun removingAWalkLeavesTheOthersAlone() = runTest {
         val id = repo.save(session(1_000), points)
         val other = repo.save(session(2_000), points)
-        repo.delete(id)
+        repo.remove(id)
         assertNull(repo.session(id))
         assertEquals(emptyList<TrackPoint>(), repo.points(id))
         assertEquals(3, repo.points(other).size)
+        assertNull(repo.remove(404))
+    }
+
+    @Test
+    fun aRemovedWalkComesBackExactlyAsItWas() = runTest {
+        val id = repo.save(session(1_000), points)
+        val before = repo.session(id)
+        val removed = repo.remove(id)!!
+        assertEquals(id, repo.restore(removed))
+        assertEquals(before, repo.session(id))
+        assertEquals(points, repo.points(id))
     }
 
     @Test

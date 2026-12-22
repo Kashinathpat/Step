@@ -1,6 +1,5 @@
 package com.step.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -10,17 +9,13 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,6 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -51,7 +48,7 @@ fun HoldButton(
     onHoldComplete: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    holdMillis: Int = 700,
+    holdMillis: Int = 900,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -62,59 +59,48 @@ fun HoldButton(
 
     LaunchedEffect(hint) {
         if (hint) {
-            delay(2_000)
+            delay(1_600)
             hint = false
         }
     }
 
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .clip(CircleShape)
-                .background(scheme.errorContainer)
-                .semantics {
-                    role = Role.Button
-                    contentDescription = text
-                    onLongClick(label = "Stop and save") {
+    Box(
+        modifier
+            .height(64.dp)
+            .clip(CircleShape)
+            .background(scheme.errorContainer)
+            .semantics {
+                role = Role.Button
+                contentDescription = text
+                onLongClick(label = text) {
+                    complete()
+                    true
+                }
+            }
+            .drawBehind { drawRect(scheme.error.copy(alpha = 0.3f), size = Size(size.width * fill.value, size.height)) }
+            .pointerInput(holdMillis) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    hint = false
+                    val job = scope.launch {
+                        fill.animateTo(1f, tween(holdMillis, easing = LinearEasing))
+                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                         complete()
-                        true
+                        fill.snapTo(0f)
+                    }
+                    waitForUpOrCancellation()
+                    if (job.isActive) {
+                        job.cancel()
+                        hint = true
+                        scope.launch { fill.animateTo(0f, tween(150)) }
                     }
                 }
-                .pointerInput(holdMillis) {
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        hint = false
-                        val job = scope.launch {
-                            fill.animateTo(1f, tween(holdMillis, easing = LinearEasing))
-                            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                            complete()
-                            fill.snapTo(0f)
-                        }
-                        waitForUpOrCancellation()
-                        if (job.isActive) {
-                            job.cancel()
-                            hint = true
-                            scope.launch { fill.animateTo(0f, tween(150)) }
-                        }
-                    }
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(fill.value).background(scheme.error.copy(alpha = 0.25f)).align(Alignment.CenterStart))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) Icon(icon, contentDescription = null, tint = scheme.onErrorContainer, modifier = Modifier.size(18.dp))
-                Text(text, color = scheme.onErrorContainer, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-        AnimatedVisibility(hint) {
-            Text(
-                "Keep holding to stop and save",
-                Modifier.padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-            )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Icon(icon, contentDescription = null, tint = scheme.onErrorContainer, modifier = Modifier.size(20.dp))
+            FitText(if (hint) "Keep holding" else text, MaterialTheme.typography.titleMedium, color = scheme.onErrorContainer)
         }
     }
 }

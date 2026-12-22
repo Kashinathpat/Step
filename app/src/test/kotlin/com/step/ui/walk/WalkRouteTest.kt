@@ -111,11 +111,11 @@ class WalkRouteTest {
     @Test
     fun theIdleCardFollowsLocationBeingSwitchedOnAndOff() {
         show()
-        rule.onNodeWithText("GPS Ready").assertIsDisplayed()
+        rule.onNodeWithText("GPS ready").assertIsDisplayed()
         toggleGps(false)
         waitForText("Location is off")
         toggleGps(true)
-        waitForText("GPS Ready")
+        waitForText("GPS ready")
     }
 
     @Test
@@ -149,9 +149,9 @@ class WalkRouteTest {
     fun turningLocationOffDuringAWalkShowsTheBannerAndItsShortcut() {
         show()
         rule.onNodeWithText("Start walk").performClick()
-        waitForText("SEARCHING GPS")
+        waitForText("Searching GPS")
         location.enabled.value = false
-        waitForText("GPS OFF")
+        waitForText("GPS off")
         rule.onNodeWithText("Location is off. Distance and pace stop updating until you turn it back on.").assertIsDisplayed()
         rule.onNodeWithText("Turn on").performClick()
         assertEquals(Settings.ACTION_LOCATION_SOURCE_SETTINGS, shadowOf(app).nextStartedActivity.action)
@@ -162,9 +162,9 @@ class WalkRouteTest {
         show()
         rule.onNodeWithText("Start walk").performClick()
         location.enabled.value = false
-        waitForText("GPS OFF")
+        waitForText("GPS off")
         location.enabled.value = true
-        rule.waitUntil(5_000) { rule.onAllNodes(hasText("GPS OFF")).fetchSemanticsNodes().isEmpty() }
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("GPS off")).fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithText("Turn on").assertDoesNotExist()
     }
 
@@ -172,7 +172,7 @@ class WalkRouteTest {
     fun aWalkWithNoDistanceReportsItIsTooShort() {
         show()
         rule.onNodeWithText("Start walk").performClick()
-        rule.onNode(hasContentDescription("Hold to stop and save")).performTouchInput { down(center) }
+        rule.onNode(hasContentDescription("Hold to finish")).performTouchInput { down(center) }
         rule.waitUntil(5_000) { tooShort == 1 }
         assertEquals(WalkState.Idle, recorderState())
     }

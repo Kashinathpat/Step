@@ -4,10 +4,12 @@ import com.step.data.ProfileRepository
 import com.step.data.WalkRepository
 import com.step.data.WalkSessionEntity
 import com.step.domain.CounterReading
+import com.step.domain.GpsTrackFilter
 import com.step.domain.StrideCalibrator
 import com.step.domain.WalkSample
 import com.step.domain.WalkMath
 import com.step.domain.WalkSnapshot
+import com.step.domain.WalkTarget
 import com.step.domain.WalkTracker
 import com.step.sensor.StepSensorSource
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +32,8 @@ sealed interface WalkState {
         val hasFix: Boolean,
         val startMillis: Long,
         val locationOn: Boolean = true,
+        val target: WalkTarget = WalkTarget.NONE,
+        val autoPaused: Boolean = false,
     ) : WalkState
 }
 
@@ -54,8 +58,12 @@ class WalkRecorder(
     private var gpsOn = true
     private var pauseCounter: Long? = null
     private var pausedSteps = 0L
+    private var target = WalkTarget.NONE
+    private var autoPauseOn = false
+    private var autoPaused = false
+    private var lastMovedMillis = 0L
 
-    fun start(): Boolean = synchronized(lock) {
+    fun start(target: WalkTarget = WalkTarget.NONE): Boolean = synchronized(lock) {
         if (tracker != null) return false
         tracker = WalkTracker(nowMillis())
         baseline = null
@@ -64,13 +72,16 @@ class WalkRecorder(
         gpsOn = true
         pauseCounter = null
         pausedSteps = 0
+        this.target = target
+        autoPaused = false
+        lastMovedMillis = nowMillis()
         publish()
         jobs = listOf(
             scope.launch {
                 location.fixes().catch { }.collect { fix ->
                     synchronized(lock) {
-                        tracker?.onFix(fix)
-                        hasFix = true
+                        if (tracker?.onFix(fix) == true) lastMovedMillis = nowMillis()
+                        if (fix.accuracyMeters <= GpsTrackFilter.MAX_ACCURACY_METERS) hasFix = true
                         publish()
                     }
                 }
@@ -86,17 +97,21 @@ class WalkRecorder(
             scope.launch {
                 sensor.readings().catch { }.collect { reading ->
                     synchronized(lock) {
-                        val first = baseline
-                        if (first == null) baseline = reading
-                        else if (reading.bootCount == first.bootCount && reading.counter >= first.counter) latest = reading
+                        onReading(reading)
                         publish()
                     }
                 }
             },
             scope.launch {
+                profiles.autoPause.catch { }.collect { on -> synchronized(lock) { autoPauseOn = on } }
+            },
+            scope.launch {
                 while (true) {
                     delay(TICK_MILLIS)
-                    synchronized(lock) { publish() }
+                    synchronized(lock) {
+                        autoPauseIfStill()
+                        publish()
+                    }
                 }
             },
         )
@@ -106,8 +121,7 @@ class WalkRecorder(
     fun pause(): Boolean = synchronized(lock) {
         val current = tracker ?: return false
         if (current.paused) return false
-        current.pause(nowMillis())
-        pauseCounter = (latest ?: baseline)?.counter
+        freeze(current)
         publish()
         true
     }
@@ -115,13 +129,48 @@ class WalkRecorder(
     fun resume(): Boolean = synchronized(lock) {
         val current = tracker ?: return false
         if (!current.paused) return false
-        current.resume(nowMillis())
         val frozenAt = pauseCounter
         val now = latest
-        if (frozenAt != null && now != null) pausedSteps += (now.counter - frozenAt).coerceAtLeast(0)
-        pauseCounter = null
+        if (!autoPaused && frozenAt != null && now != null) pausedSteps += (now.counter - frozenAt).coerceAtLeast(0)
+        unfreeze(current)
         publish()
         true
+    }
+
+    private fun freeze(current: WalkTracker) {
+        current.pause(nowMillis())
+        pauseCounter = (latest ?: baseline)?.counter
+    }
+
+    private fun unfreeze(current: WalkTracker) {
+        current.resume(nowMillis())
+        pauseCounter = null
+        autoPaused = false
+        lastMovedMillis = nowMillis()
+    }
+
+    private fun onReading(reading: CounterReading) {
+        val first = baseline
+        val current = tracker
+        if (first == null) {
+            baseline = reading
+            if (current?.paused == true) pauseCounter = reading.counter
+            return
+        }
+        if (reading.bootCount != first.bootCount || reading.counter < first.counter) return
+        if (reading.counter > (latest ?: first).counter) lastMovedMillis = nowMillis()
+        latest = reading
+        val frozenAt = pauseCounter
+        // The steps that end an automatic pause belong to the walk, so they are not subtracted.
+        if (autoPaused && current != null && frozenAt != null && reading.counter - frozenAt >= AUTO_RESUME_STEPS) unfreeze(current)
+    }
+
+    private fun autoPauseIfStill() {
+        val current = tracker ?: return
+        if (!autoPauseOn || current.paused || !hasFix || baseline == null) return
+        if (nowMillis() - lastMovedMillis < AUTO_PAUSE_MILLIS) return
+        freeze(current)
+        autoPaused = true
     }
 
     suspend fun stop(): Long? {
@@ -168,11 +217,13 @@ class WalkRecorder(
 
     private fun publish() {
         val current = tracker ?: return
-        mutableState.value = WalkState.Active(current.snapshot(nowMillis()), stepsNow(), hasFix, current.startMillis, gpsOn)
+        mutableState.value = WalkState.Active(current.snapshot(nowMillis()), stepsNow(), hasFix, current.startMillis, gpsOn, target, autoPaused)
     }
 
     private companion object {
         const val TICK_MILLIS = 1_000L
         const val MIN_SAVED_METERS = 20.0
+        const val AUTO_PAUSE_MILLIS = 20_000L
+        const val AUTO_RESUME_STEPS = 2
     }
 }

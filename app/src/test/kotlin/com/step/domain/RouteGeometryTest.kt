@@ -71,7 +71,7 @@ class RouteGeometryTest {
     @Test
     fun kilometerMarkersSitAtTheRightDistanceAlongTheRoute() {
         val layout = RouteGeometry.layout(track(0.0 to 0.0, 500.0 to 0.0, 1_000.0 to 0.0, 1_500.0 to 0.0, 2_000.0 to 0.0, 2_300.0 to 0.0), 200f, 400f, 0f)
-        assertEquals(listOf("1k", "2k"), layout.markers.map { it.label })
+        assertEquals(listOf("1", "2"), layout.markers.map { it.label })
         val total = layout.first!!.y - layout.last!!.y
         assertEquals(total * 1_000 / 2_300, layout.first!!.y - layout.markers[0].at.y, 0.5f)
         assertEquals(total * 2_000 / 2_300, layout.first!!.y - layout.markers[1].at.y, 0.5f)
@@ -106,5 +106,18 @@ class RouteGeometryTest {
         assertTrue(thin.points.size < full.points.size)
         assertEquals(full.last, thin.last)
         assertEquals(full.first, thin.first)
+    }
+
+    @Test
+    fun markersOnARouteWalkedTwiceDoNotPileUp() {
+        val out = (0..200).map { TrackPoint(it * 10_000L, 12.0 + it * 0.0001, 77.0, it * 11.1) }
+        val back = (1..200).map { TrackPoint((200 + it) * 10_000L, 12.0 + (200 - it) * 0.0001, 77.0, (200 + it) * 11.1) }
+        val all = RouteGeometry.layout(out + back, 400f, 240f, 20f).markers
+        val spaced = RouteGeometry.layout(out + back, 400f, 240f, 20f, markerGap = 45f).markers
+        assertEquals(4, all.size)
+        assertTrue(spaced.size in 1 until all.size)
+        val start = RouteGeometry.layout(out + back, 400f, 240f, 20f).first!!
+        spaced.forEach { assertTrue("clear of the start", kotlin.math.hypot(it.at.x - start.x, it.at.y - start.y) >= 45f) }
+        spaced.forEach { a -> spaced.filter { it != a }.forEach { b -> assertTrue(kotlin.math.hypot(a.at.x - b.at.x, a.at.y - b.at.y) >= 45f) } }
     }
 }

@@ -90,7 +90,7 @@ class StrideCalibrationUpdaterTest {
         good.forEachIndexed { i, s -> save(s, 1_000L * (i + 1)) }
         val outlier = save(sample(1.30), 10_000)
         val withOutlier = updater.apply().factor
-        walks.delete(outlier)
+        walks.remove(outlier)
         val without = updater.apply().factor
         assertTrue(without < withOutlier)
         assertEquals(StrideCalibrator.fit(profile, good.reversed())!!.factor, without, 1e-6f)

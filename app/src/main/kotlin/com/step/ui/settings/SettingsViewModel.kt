@@ -32,6 +32,13 @@ class SettingsViewModel(
     val stepNotification: StateFlow<Boolean> = profiles.stepNotification
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
 
+    val autoPause: StateFlow<Boolean> = profiles.autoPause
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setAutoPause(enabled: Boolean) {
+        viewModelScope.launch { profiles.setAutoPause(enabled) }
+    }
+
     fun setStepNotification(enabled: Boolean) {
         viewModelScope.launch { profiles.setStepNotification(enabled) }
     }

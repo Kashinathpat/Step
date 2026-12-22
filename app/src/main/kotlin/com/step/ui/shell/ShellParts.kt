@@ -168,6 +168,7 @@ fun StepShell(
     onBannerClick: () -> Unit,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    showNav: Boolean = true,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -192,7 +193,7 @@ fun StepShell(
                 StepSnackbarHost(snackbar)
             }
         }
-        if (title != null) StepNavBar(tab, onTabChange) else Spacer(Modifier.navigationBarsPadding())
+        if (showNav) StepNavBar(tab, onTabChange) else Spacer(Modifier.navigationBarsPadding())
     }
 }
 

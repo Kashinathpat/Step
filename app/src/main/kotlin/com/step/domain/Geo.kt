@@ -36,7 +36,7 @@ object Geo {
 }
 
 class GpsTrackFilter(
-    private val maxAccuracyMeters: Float = 20f,
+    private val maxAccuracyMeters: Float = MAX_ACCURACY_METERS,
     private val maxSpeedMps: Double = 12.0,
     private val minMoveMeters: Double = 10.0,
     private val accelerationNoise: Double = 0.3,
@@ -115,8 +115,9 @@ class GpsTrackFilter(
         return TrackPoint(fix.timeMillis, lat, lon, previous.distanceMeters + moved).also { emitted = it }
     }
 
-    private companion object {
-        const val METERS_PER_DEGREE = 111_194.9
-        const val INITIAL_VELOCITY_VARIANCE = 4.0
+    companion object {
+        const val MAX_ACCURACY_METERS = 20f
+        private const val METERS_PER_DEGREE = 111_194.9
+        private const val INITIAL_VELOCITY_VARIANCE = 4.0
     }
 }

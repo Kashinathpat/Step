@@ -1,5 +1,7 @@
 package com.step.service
 
+import org.junit.Assert.assertSame
+import android.app.NotificationManager
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -145,5 +147,19 @@ class WalkSessionServiceTest {
         startWithAction("com.step.action.UNKNOWN")
         waitUntil { recorder.state.value is com.step.walk.WalkState.Active }
         assertFalse(paused())
+    }
+
+    @Test
+    fun aQuietWalkDoesNotKeepRepostingItsNotification() {
+        recorder.start()
+        val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
+        Robolectric.buildService(WalkSessionService::class.java).create()
+        waitUntil { manager.allNotifications.isNotEmpty() }
+        Thread.sleep(500)
+        val posted = manager.allNotifications.single()
+        Thread.sleep(2_500)
+        assertSame(posted, manager.allNotifications.single())
+        recorder.pause()
+        waitUntil { manager.allNotifications.single() !== posted }
     }
 }

@@ -63,10 +63,10 @@ class StepThemeTest {
 
     @Test
     fun extraColorsAreProvided() {
-        var soft = 0f
-        rule.setContent { StepTheme { soft = LocalStepColors.current.primarySoft.alpha } }
+        var mid = Color.Unspecified
+        rule.setContent { StepTheme { mid = LocalStepColors.current.accentMid } }
         rule.waitForIdle()
-        assertEquals(0.12f, soft, 0.01f)
+        assertEquals(Color(0xFF8DB92B), mid)
     }
 
     @Test

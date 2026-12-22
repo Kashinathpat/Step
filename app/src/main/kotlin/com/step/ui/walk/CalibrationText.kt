@@ -16,3 +16,9 @@ fun calibrationDetail(info: CalibrationInfo): String {
     val pace = if (info.minCadence == info.maxCadence) "at about ${info.minCadence} steps/min" else "at ${info.minCadence} to ${info.maxCadence} steps/min"
     return "From $walks, $pace."
 }
+
+fun calibrationSource(info: CalibrationInfo): String = when (info.walks) {
+    0 -> "Not measured yet. Walk 300 m or more."
+    1 -> "${calibrationHeadline(info)}, from 1 walk"
+    else -> "${calibrationHeadline(info)}, from ${info.walks} walks"
+}

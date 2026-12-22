@@ -36,6 +36,8 @@ import java.util.Locale
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h3000dp")
 class HealthCardTest {
+    private val autoPauseChanges = mutableListOf<Boolean>()
+
     @get:Rule
     val rule = createComposeRule()
 
@@ -66,6 +68,8 @@ class HealthCardTest {
                 onWidgetOptionsChange = { widgetChanges += it },
                 stepNotification = stepNotification,
                 onStepNotificationChange = { notificationChanges += it },
+                autoPause = true,
+                onAutoPauseChange = { autoPauseChanges += it },
                 profile = profile,
                 onChange = { profileChanges += it },
                 calibration = calibration,
@@ -374,5 +378,12 @@ class HealthCardTest {
     @Test
     fun syncTimeFormatting() {
         assertEquals("11 Mar, 09:30", formatSyncTime(1_773_221_400_000, ZoneId.of("UTC"), Locale.US))
+    }
+
+    @Test
+    fun autoPauseCanBeSwitchedOff() {
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("Auto-pause").performClick()
+        assertEquals(listOf(false), autoPauseChanges)
     }
 }

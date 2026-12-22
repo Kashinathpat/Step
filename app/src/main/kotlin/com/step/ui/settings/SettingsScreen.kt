@@ -65,6 +65,8 @@ fun SettingsContent(
     onWidgetOptionsChange: (WidgetOptions) -> Unit,
     stepNotification: Boolean,
     onStepNotificationChange: (Boolean) -> Unit,
+    autoPause: Boolean,
+    onAutoPauseChange: (Boolean) -> Unit,
     profile: Profile,
     onChange: (Profile) -> Unit,
     calibration: CalibrationInfo,
@@ -92,6 +94,9 @@ fun SettingsContent(
                 stepNotification,
                 onStepNotificationChange,
             )
+        }
+        SectionCard("Walks") {
+            SwitchRow("Auto-pause", "Pauses a tracked walk when you stop moving.", autoPause, onAutoPauseChange)
         }
         SectionCard("Home screen widget") { WidgetSection(widgetOptions, onWidgetOptionsChange) }
         SectionCard("You") {

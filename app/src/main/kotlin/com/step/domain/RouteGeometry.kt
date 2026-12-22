@@ -2,6 +2,7 @@ package com.step.domain
 
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -24,6 +25,7 @@ object RouteGeometry {
         padding: Float,
         maxPoints: Int = 400,
         maxMarkers: Int = 10,
+        markerGap: Float = 0f,
     ): RouteLayout {
         if (track.isEmpty()) return RouteLayout(emptyList(), emptyList())
         val lat0 = Math.toRadians(track.map { it.latitude }.average())
@@ -44,8 +46,15 @@ object RouteGeometry {
         val offsetY = padding + (availableH - spanY * scale) / 2
         val projected = raw.map { Pt((offsetX + (it.first - minX) * scale).toFloat(), (offsetY + (it.second - minY) * scale).toFloat()) }
 
-        return RouteLayout(decimate(projected, maxPoints), markers(track, projected, maxMarkers))
+        return RouteLayout(decimate(projected, maxPoints), spaced(markers(track, projected, maxMarkers), listOf(projected.first(), projected.last()), markerGap))
     }
+
+    // A route walked twice puts its markers on top of each other; only the first of each cluster stays.
+    private fun spaced(markers: List<KmMarker>, ends: List<Pt>, gap: Float): List<KmMarker> =
+        markers.fold(emptyList()) { kept, marker ->
+            val taken = ends + kept.map { it.at }
+            if (taken.any { hypot(it.x - marker.at.x, it.y - marker.at.y) < gap }) kept else kept + marker
+        }
 
     private fun decimate(points: List<Pt>, maxPoints: Int): List<Pt> {
         if (points.size <= maxPoints) return points
@@ -66,7 +75,7 @@ object RouteGeometry {
             val fraction = if (gap <= 0.0) 1f else ((target - before.distanceMeters) / gap).toFloat()
             val a = projected[i - 1]
             val b = projected[i]
-            KmMarker("${km}k", Pt(a.x + (b.x - a.x) * fraction, a.y + (b.y - a.y) * fraction))
+            KmMarker("$km", Pt(a.x + (b.x - a.x) * fraction, a.y + (b.y - a.y) * fraction))
         }
         if (all.size <= maxMarkers) return all
         val step = ceil(all.size.toDouble() / maxMarkers).toInt()

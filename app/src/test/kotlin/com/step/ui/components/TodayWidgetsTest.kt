@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -150,20 +149,6 @@ class TodayWidgetsTest {
         }
         rule.waitForIdle()
         assertEquals(emptyList<Int>(), picks)
-    }
-
-    @Test
-    fun morphCardForwardsClicks() {
-        var clicks = 0
-        rule.setContent { StepTheme { MorphCard(onClick = { clicks++ }) { Text("tile") } } }
-        rule.onNodeWithText("tile").performClick()
-        assertEquals(1, clicks)
-    }
-
-    @Test
-    fun morphCardWithoutAClickHandlerStillRenders() {
-        rule.setContent { StepTheme { MorphCard(selected = true) { Text("static tile") } } }
-        rule.onNodeWithText("static tile").assertIsDisplayed()
     }
 
     private fun hero(steps: Int, goal: Int = 10_000, loaded: Boolean = true) = rule.setContent { StepTheme { GoalHero(steps, goal, loaded) } }

@@ -1,5 +1,7 @@
 package com.step.ui.walk
 
+import com.step.domain.WalkTarget
+import com.step.data.StepRepository
 import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -54,6 +56,7 @@ class WalkViewModelTest {
     private lateinit var walks: WalkRepository
     private lateinit var recorderScope: CoroutineScope
     private lateinit var recorder: WalkRecorder
+    private lateinit var steps: StepRepository
     private lateinit var viewModel: WalkViewModel
 
     @Before
@@ -64,7 +67,8 @@ class WalkViewModelTest {
         walks = WalkRepository(db.walkDao())
         recorderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         recorder = WalkRecorder(FakeLocationSource(), FakeStepSensorSource(), walks, profiles, StrideCalibrationUpdater(walks, profiles), recorderScope)
-        viewModel = WalkViewModel(recorder, walks, profiles, StrideCalibrationUpdater(walks, profiles))
+        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles)
+        viewModel = WalkViewModel(recorder, walks, profiles, StrideCalibrationUpdater(walks, profiles), steps)
     }
 
     @After
@@ -83,7 +87,7 @@ class WalkViewModelTest {
         val state = awaitState { true }
         assertNull(state.active)
         assertTrue(state.recent.isEmpty())
-        assertEquals(1f, state.calibration, 0f)
+        assertEquals(WalkTarget.GOAL, state.target)
     }
 
     @Test
@@ -122,10 +126,34 @@ class WalkViewModelTest {
     }
 
     @Test
-    fun calibrationAndManualStrideComeFromProfile() = runTest {
-        profiles.save(Profile(strideCalibration = 1.07f, manualStrideCm = 78f))
-        val state = awaitState { it.manualStride }
-        assertEquals(1.07f, state.calibration, 0.0001f)
+    fun strideLengthFollowsTheProfile() = runTest {
+        profiles.save(Profile(heightCm = 180f, strideCalibration = 1.1f))
+        assertEquals(180 * 0.415 * 1.1, awaitState { it.strideCm > 80 }.strideCm, 0.01)
+        profiles.save(Profile(manualStrideCm = 78f))
+        assertEquals(78.0, awaitState { it.manualStride }.strideCm, 0.01)
+    }
+
+    @Test
+    fun theChosenTargetIsUsedForTheWalk() = runTest {
+        viewModel.setTarget(WalkTarget.HALF_HOUR)
+        awaitState { it.target == WalkTarget.HALF_HOUR }
+        viewModel.start()
+        assertEquals(WalkTarget.HALF_HOUR, awaitState { it.active != null }.active!!.target)
+    }
+
+    @Test
+    fun aMetGoalFallsBackToNoTarget() = runTest {
+        steps.addOffset(steps.today(), 9_000)
+        val state = awaitState { it.goal.reached }
+        assertEquals(9_000, state.goal.steps)
+        assertEquals(WalkTarget.NONE, state.target)
+    }
+
+    @Test
+    fun routesAreLoadedForTheList() = runTest {
+        val points = listOf(TrackPoint(0, 12.0, 77.0, 0.0), TrackPoint(10_000, 12.1, 77.0, 11.0))
+        val id = walks.save(WalkSessionEntity(startMillis = 1, endMillis = 2, distanceMeters = 100.0, steps = 10, movingMillis = 1, calibratedTo = null), points)
+        assertEquals(points, viewModel.route(id))
     }
 
     @Test
@@ -142,45 +170,21 @@ class WalkViewModelTest {
     fun detailLoadsSplitsAndSpeed() = runTest {
         val points = (0..2200 step 10).map { TrackPoint(it * 1000L, 12.0, 77.0, 1.4 * it) }
         val id = walks.save(WalkSessionEntity(startMillis = 0, endMillis = 2_200_000, distanceMeters = 3_080.0, steps = 4_000, movingMillis = 2_200_000, calibratedTo = null), points)
-        val detail = WalkDetailViewModel(id, walks, StrideCalibrationUpdater(walks, profiles))
+        val detail = WalkDetailViewModel(id, walks, profiles)
         val state = withContext(Dispatchers.Default) { withTimeout(5_000) { detail.state.first { !it.loading } } }
         assertEquals(3, state.splits.count { it.complete })
         assertEquals(714_000.0, state.splits.first().durationMillis.toDouble(), 15_000.0)
         assertTrue(state.speed.isNotEmpty())
         assertEquals(5.04, state.speed.first().speedKmh, 0.1)
+        assertTrue("${state.kcal}", state.kcal in 80.0..220.0)
         detail.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
     }
 
     @Test
     fun detailOfMissingWalkHasNoSession() = runTest {
-        val detail = WalkDetailViewModel(999, walks, StrideCalibrationUpdater(walks, profiles))
+        val detail = WalkDetailViewModel(999, walks, profiles)
         val state = withContext(Dispatchers.Default) { withTimeout(5_000) { detail.state.first { !it.loading } } }
         assertNull(state.session)
-        detail.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
-    }
-
-    @Test
-    fun deleteRemovesWalkAndCallsBack() = runTest {
-        val id = walks.save(WalkSessionEntity(startMillis = 1, endMillis = 2, distanceMeters = 100.0, steps = 10, movingMillis = 1, calibratedTo = null), emptyList())
-        val detail = WalkDetailViewModel(id, walks, StrideCalibrationUpdater(walks, profiles))
-        var done = false
-        detail.delete { done = true }
-        withContext(Dispatchers.Default) { withTimeout(5_000) { while (!done) delay(10) } }
-        assertNull(walks.session(id))
-        detail.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
-    }
-
-    @Test
-    fun deletingTheOnlyCalibratingWalkRestoresNeutralCalibration() = runTest {
-        profiles.save(Profile(heightCm = 180f))
-        val id = walks.save(WalkSessionEntity(startMillis = 1, endMillis = 800_000, distanceMeters = 1_000.0, steps = 1_217, movingMillis = 730_200, calibratedTo = null), emptyList())
-        val updater = StrideCalibrationUpdater(walks, profiles)
-        assertTrue(updater.apply().factor > 1.01f)
-        val detail = WalkDetailViewModel(id, walks, updater)
-        var done = false
-        detail.delete { done = true }
-        withContext(Dispatchers.Default) { withTimeout(5_000) { while (!done) delay(10) } }
-        assertEquals(1f, profiles.current().strideCalibration, 0f)
         detail.viewModelScope.coroutineContext[Job]?.cancelAndJoin()
     }
 }

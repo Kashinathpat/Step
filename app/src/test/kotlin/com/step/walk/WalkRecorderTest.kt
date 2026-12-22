@@ -1,5 +1,6 @@
 package com.step.walk
 
+import com.step.domain.WalkTarget
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.data.ProfileRepository
@@ -330,5 +331,89 @@ class WalkRecorderTest {
         recorder.start()
         awaitSubscribers()
         assertTrue(awaitActive { it.locationOn }.locationOn)
+    }
+
+    private suspend fun startMoving(target: WalkTarget = WalkTarget.NONE) {
+        recorder.start(target)
+        awaitSubscribers()
+        sensor.events.emit(reading(1_000))
+        sensor.events.emit(reading(1_100))
+        location.events.emit(fix(0, 0.0))
+        awaitActive { it.steps == 100 && it.hasFix }
+    }
+
+    @Test
+    fun standingStillPausesByItselfAndStepsResumeIt() = runTest {
+        startMoving()
+        now = base + 21_000
+        val still = awaitActive { it.autoPaused }
+        assertTrue(still.snapshot.paused)
+        assertEquals(100, still.steps)
+        now = base + 60_000
+        sensor.events.emit(reading(1_103))
+        val moving = awaitActive { !it.snapshot.paused }
+        assertFalse(moving.autoPaused)
+        assertEquals("the steps that ended the pause count", 103, awaitActive { it.steps == 103 }.steps)
+        assertTrue("the wait is not walking time", moving.snapshot.elapsedMillis < 22_000)
+    }
+
+    @Test
+    fun aPauseYouMadeIsNeverResumedByWalking() = runTest {
+        startMoving()
+        assertTrue(recorder.pause())
+        now = base + 60_000
+        sensor.events.emit(reading(1_150))
+        withContext(Dispatchers.Default) { delay(1_300) }
+        val state = recorder.state.value as WalkState.Active
+        assertTrue(state.snapshot.paused)
+        assertFalse(state.autoPaused)
+    }
+
+    @Test
+    fun autoPauseCanBeTurnedOff() = runTest {
+        profiles.setAutoPause(false)
+        startMoving()
+        now = base + 90_000
+        withContext(Dispatchers.Default) { delay(1_300) }
+        assertFalse(awaitActive { it.snapshot.elapsedMillis == 90_000L }.snapshot.paused)
+    }
+
+    @Test
+    fun waitingForGpsIsNotStandingStill() = runTest {
+        recorder.start()
+        awaitSubscribers()
+        sensor.events.emit(reading(1_000))
+        now = base + 90_000
+        assertFalse(awaitActive { it.snapshot.elapsedMillis == 90_000L }.snapshot.paused)
+    }
+
+    @Test
+    fun stepsBeforeTheFirstReadingOfAPausedWalkDoNotCount() = runTest {
+        recorder.start()
+        awaitSubscribers()
+        assertTrue(recorder.pause())
+        sensor.events.emit(reading(1_000))
+        sensor.events.emit(reading(1_080))
+        withContext(Dispatchers.Default) { delay(200) }
+        assertEquals(0, (recorder.state.value as WalkState.Active).steps)
+        assertTrue(recorder.resume())
+        sensor.events.emit(reading(1_090))
+        assertEquals(10, awaitActive { it.steps == 10 }.steps)
+    }
+
+    @Test
+    fun aVagueFixIsNotAGpsSignalYet() = runTest {
+        recorder.start()
+        awaitSubscribers()
+        location.events.emit(fix(0, 0.0, accuracy = 60f))
+        assertFalse(awaitActive { it.snapshot.accuracyMeters == 60 }.hasFix)
+        location.events.emit(fix(1, 0.0, accuracy = 8f))
+        assertTrue(awaitActive { it.hasFix }.hasFix)
+    }
+
+    @Test
+    fun theTargetTravelsWithTheWalk() = runTest {
+        startMoving(WalkTarget.THREE_KM)
+        assertEquals(WalkTarget.THREE_KM, awaitActive { true }.target)
     }
 }

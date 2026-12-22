@@ -74,6 +74,5 @@ class StepPaletteTest {
         val olive = StepPalettes.extras(Accent.OLIVE, false)
         assertNotEquals(olive.accentMid, StepPalettes.extras(Accent.CLAY, false).accentMid)
         assertNotEquals(olive.waveBase1, StepPalettes.extras(Accent.OLIVE, true).waveBase1)
-        assertEquals(StepPalettes.scheme(Accent.OLIVE, false).primary.copy(alpha = 0.12f), olive.primarySoft)
     }
 }

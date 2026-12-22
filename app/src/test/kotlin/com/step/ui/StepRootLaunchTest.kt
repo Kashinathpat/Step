@@ -1,5 +1,7 @@
 package com.step.ui
 
+import org.junit.Assert.assertNull
+import com.step.data.WalkSessionEntity
 import android.app.Application
 import android.content.Intent
 import androidx.compose.ui.test.assertIsDisplayed
@@ -90,7 +92,7 @@ class StepRootLaunchTest {
         rule.setContent { StepTheme { StepRoot(app.container, true, {}, {}) } }
         waitForToday()
         rule.onNodeWithContentDescription("Start walk").performClick()
-        rule.onNodeWithText("Track a walk with GPS").assertExists()
+        rule.onNodeWithText("How far today?").assertExists()
     }
 
     @Test
@@ -109,6 +111,28 @@ class StepRootLaunchTest {
         rule.onNodeWithText("Goal met").assertIsDisplayed()
         rule.onNodeWithContentDescription("$first, 0 steps").assertIsSelected()
     }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp")
+    fun aDeletedWalkCanBeBroughtBack() {
+        val session = WalkSessionEntity(startMillis = 1_797_000_000_000, endMillis = 1_797_002_300_000, distanceMeters = 3_420.0, steps = 4_480, movingMillis = 2_300_000, calibratedTo = null)
+        val id = runBlocking { app.container.walks.save(session, emptyList()) }
+        rule.setContent { StepTheme { StepRoot(app.container, true, {}, {}) } }
+        waitForToday()
+        rule.onNodeWithText("Walk").performClick()
+        waitForText("3.42 km")
+        rule.onNodeWithText("3.42 km").performClick()
+        waitForText("calories")
+        rule.onNodeWithContentDescription("Delete walk").performClick()
+        waitForText("Undo")
+        assertNull(runBlocking { app.container.walks.session(id) })
+        rule.onNodeWithText("No walks yet").assertIsDisplayed()
+        rule.onNodeWithText("Undo").performClick()
+        waitForText("3.42 km")
+        assertEquals(id, runBlocking { app.container.walks.session(id)?.id })
+    }
+
+    private fun waitForText(text: String) = rule.waitUntil(5_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
     private fun waitForToday() = rule.waitUntil(5_000) {
         rule.onAllNodes(hasContentDescription("of 8,000 steps", substring = true)).fetchSemanticsNodes().isNotEmpty()

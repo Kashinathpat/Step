@@ -8,6 +8,9 @@ object CalorieModel {
     private const val RESTING_VO2 = 3.5
     private const val RUNNING_COST = 0.2
 
+    fun netKcal(cadence: Double, activeMillis: Long, distanceMeters: Double, weightKg: Float): Double =
+        if (cadence >= StrideModel.RUNNING_CADENCE) runningNetKcal(distanceMeters, weightKg) else walkingNetKcal(cadence, activeMillis, weightKg)
+
     fun walkingNetKcal(cadence: Double, activeMillis: Long, weightKg: Float): Double {
         val vo2 = 1.811 + 0.02014 * cadence + 7.427e-4 * cadence * cadence
         val netVo2 = max(0.0, vo2 - RESTING_VO2)

@@ -160,4 +160,12 @@ class ProfileRepositoryTest {
         assertEquals(Accent.OLIVE, accentFor("WALLPAPER"))
         assertEquals(Accent.OCEAN, accentFor("OCEAN"))
     }
+
+    @Test
+    fun autoPauseIsOnUntilTurnedOff() = runTest {
+        val repo = tempProfileRepository(folder.root)
+        assertTrue(repo.autoPause.first())
+        repo.setAutoPause(false)
+        assertFalse(repo.autoPause.first())
+    }
 }
