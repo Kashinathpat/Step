@@ -11,12 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,10 +31,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.step.domain.DayTotal
 import com.step.domain.Formatters
 import com.step.domain.GoalProgress
+import com.step.ui.components.FitText
 import com.step.ui.components.SectionCard
 import com.step.ui.components.rememberTick
 import com.step.ui.theme.LobedShape
@@ -87,14 +85,12 @@ private fun RowScope.DayBadge(day: DayTotal, goal: Int, isToday: Boolean, onOpen
                 }
             )
         }
-        Text(
+        FitText(
             if (isToday) "Today" else day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
+            MaterialTheme.typography.labelSmall,
             Modifier.clearAndSetSemantics { },
-            style = MaterialTheme.typography.labelSmall,
             fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
             color = if (isToday) scheme.onSurface else scheme.onSurfaceVariant,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(9.sp, 13.sp, 0.5.sp),
         )
     }
 }

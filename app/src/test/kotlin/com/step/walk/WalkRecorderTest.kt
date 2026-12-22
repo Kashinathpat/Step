@@ -105,7 +105,7 @@ class WalkRecorderTest {
         awaitSubscribers()
         walkStraight(800)
         now = base + 800_000
-        val state = awaitActive { it.snapshot.distanceMeters > 1_100.0 }
+        val state = awaitActive { it.snapshot.distanceMeters > 1_100.0 && it.snapshot.elapsedMillis == 800_000L }
         assertTrue(state.hasFix)
         assertEquals(1_120.0, state.snapshot.distanceMeters, 30.0)
         assertEquals(1, state.snapshot.splits.count { it.complete })

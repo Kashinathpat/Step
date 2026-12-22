@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -39,11 +40,16 @@ fun HourlyCard(hourly: List<Int>) {
 }
 
 @Composable
-fun CardSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun CardSurface(
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.card,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Surface(
         modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.card,
+        color = color,
+        contentColor = contentColorFor(color),
     ) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }

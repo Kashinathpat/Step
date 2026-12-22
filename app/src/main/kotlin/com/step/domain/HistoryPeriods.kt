@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
+import kotlin.math.roundToInt
 
 enum class Period { WEEK, MONTH }
 
@@ -22,6 +23,7 @@ data class HistorySummary(
     val bestDay: DayTotal?,
     val goalDays: Int,
     val countedDays: Int,
+    val bestStreak: Int,
 )
 
 object HistoryPeriods {
@@ -58,26 +60,38 @@ object HistoryPeriods {
             totalActiveMillis = active,
             averageActiveMillis = active / n,
             bestDay = counted.filter { it.stats.steps > 0 }.maxByOrNull { it.stats.steps },
-            goalDays = counted.count { it.stats.steps >= goal },
+            goalDays = counted.count { GoalProgress(it.stats.steps, goal).reached },
             countedDays = counted.size,
+            bestStreak = bestStreak(counted, goal),
         )
+    }
+
+    fun trendPercent(average: Int, previousAverage: Int): Int? =
+        if (previousAverage <= 0) null else ((average.toDouble() / previousAverage - 1) * 100).roundToInt()
+
+    private fun bestStreak(days: List<DayTotal>, goal: Int): Int {
+        var best = 0
+        var run = 0
+        for (day in days) {
+            run = if (GoalProgress(day.stats.steps, goal).reached) run + 1 else 0
+            best = maxOf(best, run)
+        }
+        return best
     }
 }
 
-object MonthGrid {
-    private const val BASE_ALPHA = 0.18f
-    private const val ALPHA_RANGE = 0.55f
+enum class DayLevel { MET, OVER_HALF, UNDER_HALF }
 
+object MonthGrid {
     fun leadingBlanks(firstOfMonth: LocalDate, firstDayOfWeek: DayOfWeek): Int =
         (firstOfMonth.dayOfWeek.value - firstDayOfWeek.value + 7) % 7
 
     fun weekdayInitials(firstDayOfWeek: DayOfWeek, locale: Locale): List<String> =
         (0 until 7).map { firstDayOfWeek.plus(it.toLong()).getDisplayName(TextStyle.NARROW, locale) }
 
-    // null means no steps, 1 means the goal was met, anything between tints the cell by progress.
-    fun heatAlpha(steps: Int, goal: Int): Float? = when {
-        steps <= 0 -> null
-        goal <= 0 || steps >= goal -> 1f
-        else -> BASE_ALPHA + steps.toFloat() / goal * ALPHA_RANGE
+    fun level(steps: Int, goal: Int): DayLevel = when {
+        GoalProgress(steps, goal).reached -> DayLevel.MET
+        goal > 0 && steps * 2 >= goal -> DayLevel.OVER_HALF
+        else -> DayLevel.UNDER_HALF
     }
 }

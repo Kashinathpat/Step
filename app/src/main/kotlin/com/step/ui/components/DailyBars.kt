@@ -1,131 +1,158 @@
 package com.step.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.step.domain.Formatters
-import com.step.ui.components.charts.BarChartMath
-import com.step.ui.components.charts.ChartAxisMath
-import com.step.ui.components.charts.drawYAxis
-import com.step.ui.components.charts.rememberYGutter
-import com.step.ui.theme.card
+import com.step.domain.GoalProgress
+import com.step.ui.theme.LocalStepColors
 import kotlin.math.max
-import kotlin.math.min
+
+data class DayBar(val steps: Int, val label: String, val description: String, val enabled: Boolean = true)
 
 object DailyBarsMath {
-    private const val MIN_SCALE = 12_000f
-    private const val MAX_GOAL_POSITION = 0.92f
+    fun scaleMax(steps: List<Int>, goal: Int): Float = max(1f, max(goal * 1.12f, (steps.maxOrNull() ?: 0).toFloat()) * 1.04f)
+}
 
-    fun scaleMax(values: List<Int>, goal: Int): Float =
-        max(max(goal * 1.2f, (values.maxOrNull() ?: 0) * 1.12f), MIN_SCALE)
+private val ChartHeight = 212.dp
+private val LabelHeight = 28.dp
+private val LabelGap = 8.dp
 
-    fun goalPosition(goal: Int, scaleMax: Float): Float = min(MAX_GOAL_POSITION, goal / scaleMax)
-
-    fun heightFraction(steps: Int, scaleMax: Float): Float = if (steps > 0) max(0.06f, steps / scaleMax) else 0.03f
+@Composable
+fun DailyBars(bars: List<DayBar>, goal: Int, selected: Int, onSelect: (Int) -> Unit, wide: Boolean, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val tick = rememberTick()
+    val scaleMax = DailyBarsMath.scaleMax(bars.map { it.steps }, goal)
+    val goalFraction = goal / scaleMax
+    Box(modifier.fillMaxWidth().height(ChartHeight + LabelGap + LabelHeight)) {
+        if (goal > 0) {
+            Box(
+                Modifier.fillMaxWidth().height(ChartHeight).drawBehind {
+                    val y = size.height * (1f - goalFraction)
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))
+                    drawLine(scheme.outline, Offset(0f, y), Offset(size.width, y), 1.5.dp.toPx(), pathEffect = dash)
+                }
+            )
+        }
+        Row(Modifier.fillMaxSize().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 3.dp)) {
+            bars.forEachIndexed { index, bar ->
+                Bar(bar, bar.steps / scaleMax, GoalProgress(bar.steps, goal).reached, index == selected, wide) {
+                    if (index != selected) tick()
+                    onSelect(index)
+                }
+            }
+        }
+        if (goal > 0) {
+            Text(
+                "Goal ${Formatters.steps(goal)}",
+                Modifier
+                    .align(if (wide) Alignment.TopStart else Alignment.TopEnd)
+                    .offset(y = ChartHeight * (1f - goalFraction) - 28.dp)
+                    .background(scheme.inverseSurface, CircleShape)
+                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = scheme.inverseOnSurface,
+            )
+        }
+    }
 }
 
 @Composable
-fun DailyBars(
-    values: List<Int>,
-    labels: List<String>,
-    goal: Int,
-    selected: Int,
-    onSelect: (Int) -> Unit,
-    contentDescription: String,
-    modifier: Modifier = Modifier,
-) {
+private fun RowScope.Bar(bar: DayBar, fraction: Float, met: Boolean, selected: Boolean, wide: Boolean, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
-    val measurer = rememberTextMeasurer()
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = scheme.onSurfaceVariant)
-    val tagStyle = TextStyle(fontSize = MaterialTheme.typography.labelSmall.fontSize, fontWeight = FontWeight.ExtraBold, color = scheme.tertiary)
-    val count = values.size
-    val axis = ChartAxisMath.axis(DailyBarsMath.scaleMax(values, goal))
-    val scaleMax = axis.top
-    val gutter = rememberYGutter()
-    val heights = List(count) { i ->
-        animateFloatAsState(DailyBarsMath.heightFraction(values[i], scaleMax), motion.defaultSpatialSpec(), label = "day").value
-    }
-    val widths = List(count) { i ->
-        animateFloatAsState(if (i == selected) 1.1f else 1f, motion.fastSpatialSpec(), label = "daySelected").value
-    }
-    val currentOnSelect by rememberUpdatedState(onSelect)
-
-    Canvas(
-        modifier
-            .fillMaxWidth()
-            .height(190.dp)
-            .semantics { this.contentDescription = contentDescription }
-            .pointerInput(count, gutter) {
-                detectTapGestures { offset ->
-                    BarChartMath.indexAt(offset.x - gutter, size.width - gutter, count)?.let(currentOnSelect)
-                }
-            },
+    val height = animateFloatAsState(fraction, motion.defaultSpatialSpec(), label = "barHeight")
+    val corner by animateDpAsState(if (wide) (if (selected) 24.dp else 12.dp) else (if (selected) 6.dp else 4.dp), motion.fastSpatialSpec(), label = "barCorner")
+    val color by animateColorAsState(
+        when {
+            selected -> scheme.primary
+            met -> LocalStepColors.current.accentMid
+            else -> scheme.surfaceContainerHighest
+        },
+        motion.defaultEffectsSpec(),
+        label = "barColor",
+    )
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .selectable(
+                selected = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = bar.enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = bar.description },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(LabelGap),
     ) {
-        if (count == 0) return@Canvas
-        val labelHeight = measurer.measure("0", labelStyle).size.height + 8.dp.toPx()
-        val top = 22.dp.toPx()
-        val chartHeight = size.height - labelHeight - top
-        drawYAxis(measurer, labelStyle, axis, gutter, top, chartHeight, scheme.outlineVariant)
-        val slot = (size.width - gutter) / count
-        val pillarWidth = min(34.dp.toPx(), slot - 6.dp.toPx())
-        val goalY = top + chartHeight * (1f - DailyBarsMath.goalPosition(goal, scaleMax))
-
-        for (i in 0 until count) {
-            val barHeight = chartHeight * heights[i]
-            val color = when {
-                i == selected -> scheme.primary
-                goal > 0 && values[i] >= goal -> scheme.tertiary
-                values[i] > 0 -> scheme.primaryContainer
-                else -> scheme.surfaceContainerHighest
+        Box(
+            Modifier.fillMaxWidth().height(ChartHeight).drawBehind {
+                val h = (size.height * height.value).coerceIn(6.dp.toPx(), size.height)
+                val r = corner.toPx().coerceIn(0f, minOf(size.width, h) / 2)
+                drawRoundRect(color, Offset(0f, size.height - h), Size(size.width, h), CornerRadius(r))
             }
-            val left = gutter + i * slot + (slot - pillarWidth) / 2
-            scale(widths[i], 1f, pivot = Offset(left + pillarWidth / 2, top + chartHeight)) {
-                drawRoundRect(color, Offset(left, top + chartHeight - barHeight), Size(pillarWidth, barHeight), CornerRadius(10.dp.toPx()))
-            }
-            labels.getOrNull(i)?.takeIf { it.isNotEmpty() }?.let { label ->
-                val layout = measurer.measure(label, labelStyle)
-                val x = (gutter + i * slot + slot / 2 - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width)
-                drawText(layout, topLeft = Offset(x, top + chartHeight + 8.dp.toPx()))
-            }
+        )
+        val pill = wide && selected
+        Box(
+            Modifier
+                .height(LabelHeight)
+                .background(if (pill) scheme.primary else Color.Transparent, CircleShape)
+                .padding(horizontal = if (wide) 6.dp else 0.dp)
+                .clearAndSetSemantics { },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                bar.label,
+                Modifier.wrapContentSize(unbounded = true),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = when {
+                    pill -> scheme.onPrimary
+                    selected -> scheme.primary
+                    else -> scheme.onSurfaceVariant
+                },
+                maxLines = 1,
+            )
         }
-
-        drawLine(
-            scheme.tertiary,
-            Offset(gutter, goalY),
-            Offset(size.width, goalY),
-            strokeWidth = 1.5.dp.toPx(),
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
-        )
-        val tag = measurer.measure(Formatters.steps(goal), tagStyle)
-        val tagX = size.width - tag.size.width - 6.dp.toPx()
-        val tagY = goalY - tag.size.height - 2.dp.toPx()
-        drawRoundRect(
-            scheme.card,
-            Offset(tagX - 6.dp.toPx(), tagY - 1.dp.toPx()),
-            Size(tag.size.width + 12.dp.toPx(), tag.size.height + 2.dp.toPx()),
-            CornerRadius(20.dp.toPx()),
-        )
-        drawText(tag, topLeft = Offset(tagX, tagY))
     }
 }

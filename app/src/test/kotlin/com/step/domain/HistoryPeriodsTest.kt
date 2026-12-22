@@ -2,7 +2,6 @@ package com.step.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -87,6 +86,23 @@ class HistoryPeriodsTest {
     }
 
     @Test
+    fun bestStreakIsTheLongestRunOfGoalDays() {
+        val steps = listOf(9_000, 9_000, 1_000, 8_000, 8_500, 12_000, 0)
+        val days = steps.mapIndexed { i, s -> total(wednesday.minusDays(6L - i), s) }
+        assertEquals(3, HistoryPeriods.summarize(days, 8_000, wednesday).bestStreak)
+        assertEquals(0, HistoryPeriods.summarize(days, 50_000, wednesday).bestStreak)
+        assertEquals(0, HistoryPeriods.summarize(emptyList(), 8_000, wednesday).bestStreak)
+    }
+
+    @Test
+    fun trendComparesAverages() {
+        assertEquals(18, HistoryPeriods.trendPercent(11_800, 10_000))
+        assertEquals(-25, HistoryPeriods.trendPercent(7_500, 10_000))
+        assertEquals(0, HistoryPeriods.trendPercent(10_000, 10_000))
+        assertNull(HistoryPeriods.trendPercent(5_000, 0))
+    }
+
+    @Test
     fun goalExactlyMetCounts() {
         val summary = HistoryPeriods.summarize(listOf(total(wednesday, 8_000)), 8_000, wednesday)
         assertEquals(1, summary.goalDays)
@@ -138,12 +154,12 @@ class MonthGridTest {
     }
 
     @Test
-    fun heatTintGrowsWithProgress() {
-        assertNull(MonthGrid.heatAlpha(0, 8_000))
-        assertEquals(1f, MonthGrid.heatAlpha(8_000, 8_000)!!, 0f)
-        assertEquals(1f, MonthGrid.heatAlpha(12_000, 8_000)!!, 0f)
-        assertEquals(0.18f + 0.275f, MonthGrid.heatAlpha(4_000, 8_000)!!, 1e-6f)
-        assertTrue(MonthGrid.heatAlpha(7_000, 8_000)!! > MonthGrid.heatAlpha(2_000, 8_000)!!)
-        assertEquals(1f, MonthGrid.heatAlpha(10, 0)!!, 0f)
+    fun levelsSplitAtHalfAndAtTheGoal() {
+        assertEquals(DayLevel.UNDER_HALF, MonthGrid.level(0, 8_000))
+        assertEquals(DayLevel.UNDER_HALF, MonthGrid.level(3_999, 8_000))
+        assertEquals(DayLevel.OVER_HALF, MonthGrid.level(4_000, 8_000))
+        assertEquals(DayLevel.OVER_HALF, MonthGrid.level(7_999, 8_000))
+        assertEquals(DayLevel.MET, MonthGrid.level(8_000, 8_000))
+        assertEquals(DayLevel.UNDER_HALF, MonthGrid.level(10, 0))
     }
 }

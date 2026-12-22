@@ -49,6 +49,7 @@ class HistoryViewModelTest {
     private lateinit var db: StepDatabase
     private lateinit var steps: StepRepository
     private lateinit var viewModel: HistoryViewModel
+    private var clock = now
     private val profiles by lazy { tempProfileRepository(folder.root) }
 
     private fun at(date: LocalDate) = date.atTime(10, 0).atZone(zone).toInstant().toEpochMilli()
@@ -63,7 +64,7 @@ class HistoryViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles, { zone }, { now })
+        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles, { zone }, { clock })
         viewModel = HistoryViewModel(steps, profiles, DayOfWeek.MONDAY)
     }
 
@@ -116,5 +117,24 @@ class HistoryViewModelTest {
         val state = awaitState { it.period == Period.MONTH && !it.canGoNext }
         assertEquals(LocalDate.of(2026, 3, 1), state.range.start)
         assertEquals(31, state.days.size)
+    }
+
+    @Test
+    fun theTrendComparesWithThePeriodBefore() = runTest {
+        seed(today, 6_000)
+        seed(today.minusWeeks(1), 4_000)
+        val state = awaitState { it.previousAverage > 0 && it.summary?.totalSteps == 6_000 }
+        assertEquals("4,000 steps over Wednesday to Sunday", 800, state.previousAverage)
+        assertEquals("days of the earlier week are not listed", 7, state.days.size)
+        assertEquals(0, state.offset)
+    }
+
+    @Test
+    fun anOpenScreenMovesOnAtMidnight() = runTest {
+        clock = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 300
+        viewModel = HistoryViewModel(steps, profiles, DayOfWeek.MONDAY)
+        assertEquals(today, awaitState { it.days.size == 7 }.today)
+        clock += 400
+        assertEquals(today.plusDays(1), awaitState { it.today == today.plusDays(1) }.today)
     }
 }

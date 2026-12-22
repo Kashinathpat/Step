@@ -42,4 +42,11 @@ class FormattersTest {
         assertEquals("10:00", Formatters.pace(599_600))
         assertEquals("--:--", Formatters.pace(0))
     }
+
+    @Test
+    fun longDistancesDropToOneDecimalAndGroup() {
+        assertEquals("99.99", Formatters.kilometers(99_990.0, java.util.Locale.US))
+        assertEquals("131.4", Formatters.kilometers(131_400.0, java.util.Locale.US))
+        assertEquals("1,204.5", Formatters.kilometers(1_204_500.0, java.util.Locale.US))
+    }
 }

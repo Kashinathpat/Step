@@ -1,28 +1,22 @@
 package com.step.ui.components
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.domain.DayStats
 import com.step.domain.DayTotal
@@ -32,58 +26,52 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.Locale
 
 class DailyBarsMathTest {
     @Test
-    fun scaleIsAtLeastTwelveThousandAndFitsTheGoalAndBestDay() {
-        assertEquals(12_000f, DailyBarsMath.scaleMax(listOf(3_000), 8_000), 1e-3f)
-        assertEquals(18_000f, DailyBarsMath.scaleMax(listOf(3_000), 15_000), 1e-3f)
-        assertEquals(22_400f, DailyBarsMath.scaleMax(listOf(20_000), 8_000), 1e-3f)
-    }
-
-    @Test
-    fun goalLineIsCappedBelowTheTop() {
-        assertEquals(0.8f, DailyBarsMath.goalPosition(9_600, 12_000f), 1e-6f)
-        assertEquals(0.92f, DailyBarsMath.goalPosition(30_000, 12_000f), 1e-6f)
-    }
-
-    @Test
-    fun emptyDaysStillShowAStub() {
-        assertEquals(0.03f, DailyBarsMath.heightFraction(0, 12_000f), 0f)
-        assertEquals(0.06f, DailyBarsMath.heightFraction(100, 12_000f), 0f)
-        assertEquals(0.5f, DailyBarsMath.heightFraction(6_000, 12_000f), 1e-6f)
+    fun theScaleAlwaysFitsTheGoalAndTheBestDay() {
+        assertEquals(8_000 * 1.12f * 1.04f, DailyBarsMath.scaleMax(listOf(3_000), 8_000), 1e-2f)
+        assertEquals(20_000 * 1.04f, DailyBarsMath.scaleMax(listOf(20_000), 8_000), 1e-2f)
+        assertEquals(1f, DailyBarsMath.scaleMax(emptyList(), 0), 0f)
     }
 }
 
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w411dp-h900dp")
 class HistoryWidgetsTest {
     @get:Rule
     val rule = createComposeRule()
 
+    private fun bars(vararg steps: Int) = steps.mapIndexed { i, s -> DayBar(s, "D$i", "Day $i, $s steps", enabled = s >= 0) }
+
     @Test
-    fun dailyBarsReportTappedDays() {
+    fun dailyBarsReportTappedDaysAndIgnoreFutureOnes() {
         val picks = mutableListOf<Int>()
-        rule.setContent {
-            StepTheme {
-                Box(Modifier.width(320.dp)) {
-                    DailyBars(listOf(5_000, 9_000, 0, 4_000), listOf("A", "B", "C", "D"), 8_000, 0, { picks += it }, "bars", Modifier.fillMaxWidth())
-                }
-            }
-        }
-        rule.onNodeWithContentDescription("bars").performTouchInput {
-            click(Offset(width * 0.375f, height * 0.5f))
-            click(Offset(width * 0.875f, height * 0.5f))
-        }
-        assertEquals(listOf(1, 3), picks)
+        rule.setContent { StepTheme { DailyBars(bars(5_000, 9_000, 0, -1), 8_000, 0, { picks += it }, wide = true) } }
+        rule.onNodeWithContentDescription("Day 0, 5000 steps").assertIsSelected()
+        rule.onNodeWithContentDescription("Day 1, 9000 steps").performClick()
+        rule.onNodeWithContentDescription("Day 2, 0 steps").performClick()
+        rule.onNodeWithContentDescription("Day 3, -1 steps").assertIsNotEnabled()
+        assertEquals(listOf(1, 2), picks)
+        rule.onNodeWithText("Goal 8,000").assertIsDisplayed()
+    }
+
+    @Test
+    fun aMonthOfBarsIsTappableDayByDay() {
+        val picks = mutableListOf<Int>()
+        rule.setContent { StepTheme { DailyBars(bars(*IntArray(31) { it * 300 }), 8_000, 0, { picks += it }, wide = false) } }
+        rule.onNodeWithContentDescription("Day 30, 9000 steps").performClick()
+        assertEquals(listOf(30), picks)
     }
 
     @Test
     fun dailyBarsToleratesNoData() {
-        rule.setContent { StepTheme { DailyBars(emptyList(), emptyList(), 8_000, 0, {}, "empty bars") } }
-        rule.onNodeWithContentDescription("empty bars").assertIsDisplayed()
+        rule.setContent { StepTheme { DailyBars(emptyList(), 8_000, -1, {}, wide = true) } }
+        rule.onNodeWithText("Goal 8,000").assertIsDisplayed()
     }
 
     @Test
@@ -118,34 +106,42 @@ class HistoryWidgetsTest {
 
     private fun day(date: LocalDate, steps: Int) = DayTotal(date, DayStats(steps, 0.0, 0.0, 0, emptyList()))
 
-    @Test
-    fun heatmapShowsEveryDayAndReportsTheTappedOne() {
-        val first = LocalDate.of(2026, 3, 1)
-        val days = (0 until 31).map { day(first.plusDays(it.toLong()), if (it == 4) 9_000 else if (it == 5) 3_000 else 0) }
-        val picks = mutableListOf<Int>()
-        rule.setContent { StepTheme { MonthHeatmap(days, 8_000, 0, { picks += it }, DayOfWeek.MONDAY, Locale.US) } }
-        rule.onNodeWithContentDescription("Mar 1, 0 steps").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Mar 31, 0 steps").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Mar 5, 9,000 steps").performClick()
-        rule.onNodeWithContentDescription("Mar 6, 3,000 steps").performClick()
-        assertEquals(listOf(4, 5), picks)
+    private val march = (1..31).map { day(LocalDate.of(2026, 3, it), if (it == 5) 9_000 else if (it == 6) 5_000 else 0) }
+
+    private fun showCalendar(picks: MutableList<Int> = mutableListOf()) = rule.setContent {
+        val cells = march.mapIndexed { i, d -> DayBar(d.stats.steps, "", "March ${i + 1}", enabled = i < 20) }
+        StepTheme { Column { MonthCalendar(march, cells, 8_000, 4, { picks += it }, DayOfWeek.MONDAY, Locale.US) } }
     }
 
     @Test
-    fun heatmapStartsOnTheRightWeekday() {
-        val first = LocalDate.of(2026, 3, 1)
-        val days = (0 until 31).map { day(first.plusDays(it.toLong()), 0) }
-        rule.setContent { StepTheme { Box(Modifier.width(350.dp)) { MonthHeatmap(days, 8_000, 0, {}, DayOfWeek.MONDAY, Locale.US) } } }
-        val sunday = rule.onNodeWithContentDescription("Mar 1, 0 steps").fetchSemanticsNode().boundsInRoot
-        val monday = rule.onNodeWithContentDescription("Mar 2, 0 steps").fetchSemanticsNode().boundsInRoot
+    fun calendarReportsTheTappedDayAndLocksTheFuture() {
+        val picks = mutableListOf<Int>()
+        showCalendar(picks)
+        rule.onNodeWithContentDescription("March 5").assertIsSelected()
+        rule.onNodeWithContentDescription("March 6").performClick()
+        rule.onNodeWithContentDescription("March 21").assertIsNotEnabled()
+        assertEquals(listOf(5), picks)
+    }
+
+    @Test
+    fun calendarStartsOnTheRightWeekday() {
+        showCalendar()
+        val sunday = rule.onNodeWithContentDescription("March 1").fetchSemanticsNode().boundsInRoot
+        val monday = rule.onNodeWithContentDescription("March 2").fetchSemanticsNode().boundsInRoot
         assertTrue("Sunday the 1st sits in the last column", sunday.left > monday.left)
         assertTrue("The 2nd starts the next row", monday.top > sunday.top)
     }
 
     @Test
-    fun heatmapShowsWeekdayHeadings() {
-        val first = LocalDate.of(2026, 3, 1)
-        rule.setContent { StepTheme { MonthHeatmap(listOf(day(first, 0)), 8_000, 0, {}, DayOfWeek.MONDAY, Locale.US) } }
-        rule.onNodeWithText("M").assertIsDisplayed()
+    fun calendarExplainsItsColors() {
+        showCalendar()
+        listOf("Goal met", "Over half", "Under half").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    @Test
+    fun metricsReadTogether() {
+        rule.setContent { StepTheme { MetricGrid(listOf(Metric("66,003", "9,429 a day", "Steps"), Metric("49.44 km", "7.06 km a day", "Distance"), Metric("5", "odd one"))) } }
+        rule.onNode(hasText("Steps") and hasText("66,003") and hasText("9,429 a day")).assertIsDisplayed()
+        rule.onNodeWithText("odd one").assertIsDisplayed()
     }
 }

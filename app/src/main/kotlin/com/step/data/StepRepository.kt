@@ -39,7 +39,7 @@ class StepRepository(
 
     fun today(): LocalDate = Instant.ofEpochMilli(nowMillis()).atZone(zone()).toLocalDate()
 
-    private fun todayFlow(): Flow<LocalDate> = flow {
+    fun observeTodayDate(): Flow<LocalDate> = flow {
         while (true) {
             val day = today()
             emit(day)
@@ -48,14 +48,14 @@ class StepRepository(
     }.distinctUntilChanged()
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeToday(): Flow<DayStats> = todayFlow().flatMapLatest { observeDay(it) }
+    fun observeToday(): Flow<DayStats> = observeTodayDate().flatMapLatest { observeDay(it) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun observeTodayHourly(): Flow<List<Int>> = todayFlow().flatMapLatest { observeHourly(it) }
+    fun observeTodayHourly(): Flow<List<Int>> = observeTodayDate().flatMapLatest { observeHourly(it) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeLastDays(count: Int): Flow<List<DayTotal>> =
-        todayFlow().flatMapLatest { observeDays(it.minusDays(count - 1L), it) }
+        observeTodayDate().flatMapLatest { observeDays(it.minusDays(count - 1L), it) }
 
     fun observeDay(day: LocalDate): Flow<DayStats> =
         observeDays(day, day).map { it.single().stats }

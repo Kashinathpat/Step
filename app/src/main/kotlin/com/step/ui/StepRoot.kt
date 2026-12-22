@@ -23,6 +23,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -148,6 +149,7 @@ private fun MainShell(
     val now by produceMinuteClock()
     val today = now.toLocalDate()
     val locale = LocalConfiguration.current.locales[0]
+    val pages = rememberSaveableStateHolder()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
@@ -162,15 +164,20 @@ private fun MainShell(
             snackbar = snackbar,
         ) { padding ->
             val day = openDay?.let(LocalDate::ofEpochDay)
-            when {
-                day != null -> DayRoute(container, day, padding) { openDay = null }
-                tab == Tab.Today -> TodayRoute(
-                    container, permissionGranted, onRequestPermission, padding,
-                    onOpenDay = { openDay = it.toEpochDay() },
-                    onStartWalk = if (walk is WalkState.Active) null else ({ tab = Tab.Walk }),
-                )
-                tab == Tab.History -> HistoryRoute(container, padding) { openDay = it.toEpochDay() }
-                else -> WalkRoute(container, padding, { walkSheet = it }) { scope.launch { snackbar.showSnackbar("Too short to save") } }
+            if (day != null) {
+                DayRoute(container, day, day == today, padding) { openDay = null }
+            } else {
+                pages.SaveableStateProvider(tab) {
+                    when (tab) {
+                        Tab.Today -> TodayRoute(
+                            container, permissionGranted, onRequestPermission, padding,
+                            onOpenDay = { openDay = it.toEpochDay() },
+                            onStartWalk = if (walk is WalkState.Active) null else ({ tab = Tab.Walk }),
+                        )
+                        Tab.History -> HistoryRoute(container, padding) { openDay = it.toEpochDay() }
+                        Tab.Walk -> WalkRoute(container, padding, { walkSheet = it }) { scope.launch { snackbar.showSnackbar("Too short to save") } }
+                    }
+                }
             }
         }
         SettingsSheet(settingsOpen, { settingsOpen = false }) { padding -> SettingsRoute(container, padding) }
@@ -228,13 +235,13 @@ private fun HistoryRoute(container: AppContainer, padding: PaddingValues, onOpen
 }
 
 @Composable
-private fun DayRoute(container: AppContainer, day: LocalDate, padding: PaddingValues, onBack: () -> Unit) {
+private fun DayRoute(container: AppContainer, day: LocalDate, isToday: Boolean, padding: PaddingValues, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val viewModel = viewModel<DayDetailViewModel>(key = day.toString(), factory = viewModelFactory {
         initializer { DayDetailViewModel(day, container.steps, container.profiles) }
     })
     val state by viewModel.state.collectAsStateWithLifecycle()
-    DayDetailContent(day, state, onBack = onBack, contentPadding = padding, modifier = Modifier.fillMaxSize())
+    DayDetailContent(day, isToday, state, onBack = onBack, contentPadding = padding, modifier = Modifier.fillMaxSize())
 }
 
 @Composable

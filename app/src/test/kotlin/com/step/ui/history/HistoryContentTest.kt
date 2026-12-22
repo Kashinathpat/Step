@@ -1,12 +1,11 @@
 package com.step.ui.history
 
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -22,7 +21,6 @@ import com.step.domain.DayTotal
 import com.step.domain.HistoryPeriods
 import com.step.domain.Period
 import com.step.domain.Split
-import com.step.ui.components.charts.ChartGutter
 import com.step.ui.theme.StepTheme
 import com.step.ui.today.TodayState
 import org.junit.Assert.assertEquals
@@ -78,37 +76,37 @@ class HistoryContentTest {
     @Test
     fun showsTotalsAndAveragesForEveryMetric() {
         show(weekState())
-        rule.onNodeWithContentDescription("Steps 18,000").assertIsDisplayed()
-        rule.onNodeWithText("Avg 6,000 /d").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Distance 13.5 km").assertIsDisplayed()
-        rule.onNodeWithText("Avg 4.5 km /d").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Calories 720 kcal").assertIsDisplayed()
-        rule.onNodeWithText("Avg 240 /d").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Time 3h 00m").assertIsDisplayed()
-        rule.onNodeWithText("Avg 1h 00m /d").assertIsDisplayed()
+        metric("Steps", "18,000", "6,000 a day")
+        metric("Distance", "13.50 km", "4.50 km a day")
+        metric("Calories", "720 kcal", "240 a day")
+        metric("Active time", "3h 00m", "1h 00m a day")
+    }
+
+    private fun metric(vararg texts: String) = rule.onNode(texts.map { hasText(it) }.reduce { a, b -> a and b }).assertIsDisplayed()
+
+    @Test
+    fun theAverageLeadsWithItsTrend() {
+        show(weekState().copy(previousAverage = 5_000))
+        rule.onNodeWithText("6,000").assertIsDisplayed()
+        rule.onNodeWithText("average a day").assertIsDisplayed()
+        rule.onNodeWithText("+20% on week before").assertIsDisplayed()
     }
 
     @Test
-    fun highlightPillsShowTheBestDayAndGoalDays() {
+    fun highlightsShowTheBestDayGoalDaysAndStreak() {
         show(weekState())
-        rule.onNodeWithText("Best day \u00B7 Tue").assertIsDisplayed()
-        rule.onNodeWithText("9,000").assertIsDisplayed()
-        rule.onNodeWithText("Goal reached").assertIsDisplayed()
-        rule.onNodeWithText("1/3 days").assertIsDisplayed()
-    }
-
-    @Test
-    fun tappingTheBestDayPillOpensThatDay() {
-        show(weekState())
-        rule.onNodeWithText("Best day \u00B7 Tue").performClick()
+        rule.onNodeWithContentDescription("goal days 1 of 3").assertIsDisplayed()
+        rule.onNodeWithContentDescription("best streak 1 day").assertIsDisplayed()
+        rule.onNodeWithContentDescription("best, Tue 9,000").performClick()
         assertEquals(LocalDate.of(2026, 3, 10), opened)
     }
 
     @Test
-    fun readoutDefaultsToTodayAndDetailsOpensIt() {
+    fun todayIsSelectedFirstAndDetailsOpensIt() {
         show(weekState())
-        rule.onNodeWithText("Wed, 11 Mar").assertIsDisplayed()
-        rule.onNodeWithText("4,000 steps \u00B7 3.00 km").assertIsDisplayed()
+        rule.onNodeWithText("Wednesday, 11 March").assertIsDisplayed()
+        rule.onNodeWithText("4,000 steps").assertIsDisplayed()
+        rule.onNodeWithText("3.00 km \u00B7 160 kcal").assertIsDisplayed()
         rule.onNodeWithText("Details").performClick()
         assertEquals(today, opened)
     }
@@ -116,12 +114,16 @@ class HistoryContentTest {
     @Test
     fun tappingABarSelectsThatDay() {
         show(weekState())
-        rule.onNodeWithContentDescription("Daily steps chart, 18,000 steps in this period")
-            .performTouchInput { click(Offset(ChartGutter.toPx() + (width - ChartGutter.toPx()) * (1.5f / 7f), height * 0.8f)) }
-        rule.onNodeWithText("Tue, 10 Mar").assertIsDisplayed()
-        rule.onNodeWithText("9,000 steps \u00B7 6.75 km").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Tuesday, 10 March, 9,000 steps").performClick()
+        rule.onNodeWithText("9,000 steps").assertIsDisplayed()
         rule.onNodeWithText("Details").performClick()
         assertEquals(LocalDate.of(2026, 3, 10), opened)
+    }
+
+    @Test
+    fun daysThatHaveNotHappenedCannotBePicked() {
+        show(weekState())
+        rule.onNodeWithContentDescription("Thursday, 12 March, no data yet").assertIsNotEnabled()
     }
 
     @Test
@@ -157,29 +159,21 @@ class HistoryContentTest {
     }
 
     @Test
-    fun heatmapToggleOnlyExistsForMonths() {
+    fun theCalendarIsOnlyOfferedForMonths() {
         show(weekState())
-        rule.onNodeWithText("Heatmap").assertDoesNotExist()
+        rule.onNodeWithText("Calendar").assertDoesNotExist()
     }
 
     @Test
-    fun monthCanSwitchBetweenBarsAndHeatmap() {
+    fun aMonthSwitchesBetweenBarsAndCalendarKeepingThePickedDay() {
         show(monthState())
-        rule.onNodeWithText("Month").assertIsSelected()
-        rule.onNodeWithText("Heatmap").performClick()
-        rule.onNodeWithContentDescription("Mar 10, 9,000 steps").assertIsDisplayed()
+        rule.onNodeWithText("Goal met").assertDoesNotExist()
+        rule.onNodeWithText("Calendar").performClick()
+        rule.onNodeWithText("Goal met").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Monday, 9 March, 5,000 steps").performClick()
+        rule.onNodeWithText("Monday, 9 March").assertIsDisplayed()
         rule.onNodeWithText("Bars").performClick()
-        rule.onNodeWithContentDescription("Mar 10, 9,000 steps").assertDoesNotExist()
-        rule.onNodeWithText("Heatmap").assertIsDisplayed()
-    }
-
-    @Test
-    fun tappingAHeatmapCellSelectsThatDay() {
-        show(monthState())
-        rule.onNodeWithText("Heatmap").performClick()
-        rule.onNodeWithContentDescription("Mar 9, 5,000 steps").performClick()
-        rule.onNodeWithText("Mon, 9 Mar").assertIsDisplayed()
-        rule.onNodeWithText("5,000 steps \u00B7 3.75 km").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Monday, 9 March, 5,000 steps").assertIsSelected()
     }
 
     @Test
@@ -192,9 +186,9 @@ class HistoryContentTest {
     fun weekWithoutAnyDataShowsZeros() {
         val days = (0 until 7).map { day(start.plusDays(it.toLong()), 0) }
         show(weekState().copy(days = days, summary = HistoryPeriods.summarize(days, 8_000, today)))
-        rule.onNodeWithContentDescription("Steps 0").assertIsDisplayed()
-        rule.onNodeWithText("Best day").assertIsDisplayed()
-        rule.onNodeWithText("0/0 days").assertIsDisplayed()
+        rule.onNodeWithContentDescription("best day \u2013").assertIsDisplayed()
+        rule.onNodeWithContentDescription("goal days 0 of 0").assertIsDisplayed()
+        rule.onNodeWithContentDescription("best streak 0 days").assertIsDisplayed()
     }
 }
 
@@ -208,38 +202,45 @@ class HistoryFormattingTest {
         days = List(days) { DayTotal(start.plusDays(it.toLong()), DayStats.EMPTY) },
     )
 
+    private val march = HistoryState(
+        period = Period.MONTH,
+        range = DateRange(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31)),
+        today = LocalDate.of(2026, 3, 31),
+        days = List(31) { DayTotal(LocalDate.of(2026, 3, 1).plusDays(it.toLong()), DayStats.EMPTY) },
+    )
+
     @Test
     fun rangeLabels() {
-        assertEquals("9 Mar - 15 Mar", rangeLabel(state(Period.WEEK, 7, start.plusDays(6)), Locale.US))
-        val month = HistoryState(
-            period = Period.MONTH,
-            range = DateRange(LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31)),
-            today = start,
-        )
-        assertEquals("March 2026", rangeLabel(month, Locale.US))
+        assertEquals("9 \u2013 15 Mar", rangeLabel(state(Period.WEEK, 7, start.plusDays(6)), Locale.US))
+        assertEquals("9 Mar \u2013 3 Apr", rangeLabel(state(Period.WEEK, 7, LocalDate.of(2026, 4, 3)), Locale.US))
+        assertEquals("March 2026", rangeLabel(march, Locale.US))
+    }
+
+    @Test
+    fun offsetLabels() {
+        assertEquals("This month", offsetLabel(march))
+        assertEquals("Last month", offsetLabel(march.copy(offset = 1)))
+        assertEquals("3 weeks ago", offsetLabel(march.copy(period = Period.WEEK, offset = 3)))
+    }
+
+    @Test
+    fun trendLabelsNameTheEarlierPeriod() {
+        val summary = HistoryPeriods.summarize(listOf(DayTotal(start, DayStats(7_500, 0.0, 0.0, 0, emptyList()))), 8_000, march.today)
+        assertEquals("\u221225% on February", trendLabel(march.copy(summary = summary, previousAverage = 10_000), Locale.US))
+        assertEquals("+0% on week before", trendLabel(march.copy(period = Period.WEEK, summary = summary, previousAverage = 7_500), Locale.US))
+        assertEquals(null, trendLabel(march.copy(summary = summary), Locale.US))
     }
 
     @Test
     fun weekLabelsAreWeekdayNames() {
-        assertEquals(listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), chartLabels(state(Period.WEEK, 7, start.plusDays(6)), Locale.US))
+        assertEquals(listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), dayBars(state(Period.WEEK, 7, start.plusDays(6)), 0, Locale.US).map { it.label })
     }
 
     @Test
-    fun monthLabelsMarkEveryFifthDay() {
-        val first = LocalDate.of(2026, 3, 1)
-        val month = HistoryState(
-            period = Period.MONTH,
-            range = DateRange(first, LocalDate.of(2026, 3, 31)),
-            today = first,
-            days = List(31) { DayTotal(first.plusDays(it.toLong()), DayStats.EMPTY) },
-        )
-        val labels = chartLabels(month, Locale.US)
-        assertEquals(listOf("1", "5", "10", "15", "20", "25", "30"), labels.filter { it.isNotEmpty() })
-    }
-
-    @Test
-    fun dayLabelIsShort() {
-        assertEquals("Wed, 11 Mar", dayLabel(LocalDate.of(2026, 3, 11), Locale.US))
+    fun monthLabelsMarkEveryFifthDayAndMakeRoomForTheSelectedOne() {
+        fun labels(selected: Int) = dayBars(march, selected, Locale.US).map { it.label }.filter { it.isNotEmpty() }
+        assertEquals(listOf("1", "5", "10", "15", "20", "22", "25", "30"), labels(21))
+        assertEquals(listOf("1", "5", "10", "15", "21", "25", "30"), labels(20))
     }
 
     @Test
@@ -254,12 +255,13 @@ class DayDetailContentTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private fun show(steps: Int, onBack: () -> Unit = {}) {
+    private fun show(steps: Int, isToday: Boolean = false, onBack: () -> Unit = {}) {
         val stats = DayStats(steps, 6_000.0, 200.0, 4_000_000, listOf(Split(1, 1000.0, 600_000, true)))
         rule.setContent {
             StepTheme {
                 DayDetailContent(
                     date = LocalDate.of(2026, 3, 10),
+                    isToday = isToday,
                     state = TodayState(stats, List(24) { if (it == 9) 700 else 0 }, 8_000),
                     onBack = onBack,
                     contentPadding = PaddingValues(),
@@ -269,33 +271,24 @@ class DayDetailContentTest {
     }
 
     @Test
-    fun showsDayTotalsTilesAndSections() {
+    fun showsTheDayItsProgressAndSections() {
         show(8_321)
-        rule.onNodeWithText("8,321 steps").assertIsDisplayed()
-        rule.onNodeWithText("Tuesday, March 10, 2026").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Distance 6.00 km").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Calories 200 kcal").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Active time 1h 06m").assertIsDisplayed()
+        rule.onNodeWithText("Tuesday").assertIsDisplayed()
+        rule.onNodeWithText("10 March 2026").assertIsDisplayed()
+        rule.onNodeWithContentDescription("8,321 of 8,000 steps. 321 over goal").assertIsDisplayed()
+        rule.onNodeWithText("6.00 km").assertIsDisplayed()
+        rule.onNodeWithText("200 kcal").assertIsDisplayed()
+        rule.onNodeWithText("1h 06m").assertIsDisplayed()
+        rule.onNodeWithText("average pace").assertIsDisplayed()
         rule.onNodeWithText("09:00\u201310:00 \u00B7 700").assertIsDisplayed()
         rule.onNodeWithText("Km 1").assertIsDisplayed()
     }
 
     @Test
-    fun badgeShowsOverflowWhenTheGoalWasExceeded() {
-        show(8_321)
-        rule.onNodeWithText("Overflow +321").assertIsDisplayed()
-    }
-
-    @Test
-    fun badgeShowsGoalMetExactly() {
-        show(8_000)
-        rule.onNodeWithText("Goal Met").assertIsDisplayed()
-    }
-
-    @Test
-    fun badgeShowsPercentWhenBelowTheGoal() {
-        show(5_900)
-        rule.onNodeWithText("73% of goal").assertIsDisplayed()
+    fun theBadgeFollowsTheOutcome() {
+        show(5_900, isToday = true)
+        rule.onNodeWithText("Today").assertIsDisplayed()
+        rule.onNodeWithContentDescription("5,900 of 8,000 steps. 73% of goal").assertIsDisplayed()
     }
 
     @Test

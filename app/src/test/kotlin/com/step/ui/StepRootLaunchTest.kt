@@ -2,6 +2,8 @@ package com.step.ui
 
 import android.app.Application
 import android.content.Intent
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,6 +28,8 @@ import org.junit.rules.RuleChain
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h900dp")
@@ -87,6 +91,23 @@ class StepRootLaunchTest {
         waitForToday()
         rule.onNodeWithContentDescription("Start walk").performClick()
         rule.onNodeWithText("Track a walk with GPS").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h2000dp")
+    fun historyKeepsItsViewAndDayAfterADayPage() {
+        rule.setContent { StepTheme { StepRoot(app.container, true, {}, {}) } }
+        waitForToday()
+        rule.onNodeWithText("History").performClick()
+        rule.onNodeWithText("Month").performClick()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Calendar")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Calendar").performClick()
+        val first = LocalDate.now().withDayOfMonth(1).format(DateTimeFormatter.ofPattern("EEEE, d MMMM"))
+        rule.onNodeWithContentDescription("$first, 0 steps").performClick()
+        rule.onNodeWithText("Details").performClick()
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("Goal met").assertIsDisplayed()
+        rule.onNodeWithContentDescription("$first, 0 steps").assertIsSelected()
     }
 
     private fun waitForToday() = rule.waitUntil(5_000) {

@@ -8,7 +8,7 @@ object Formatters {
         NumberFormat.getIntegerInstance(locale).format(value)
 
     fun kilometers(meters: Double, locale: Locale = Locale.getDefault()): String =
-        String.format(locale, "%.2f", meters / 1000)
+        String.format(locale, if (meters >= 100_000) "%,.1f" else "%.2f", meters / 1000)
 
     fun goalShort(goal: Int): String = if (goal % 1000 == 0) "${goal / 1000}k" else steps(goal)
 

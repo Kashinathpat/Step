@@ -11,8 +11,8 @@ data class GoalProgress(val steps: Int, val goal: Int) {
 
     fun dayBadge(): String = when {
         !reached -> "${(ratio * 100).toInt()}% of goal"
-        stepsOver > 0 -> "Overflow +${Formatters.steps(stepsOver)}"
-        else -> "Goal Met"
+        stepsOver > 0 -> "${Formatters.steps(stepsOver)} over goal"
+        else -> "Goal met"
     }
 
     fun summary(locale: Locale = Locale.getDefault()): String {
