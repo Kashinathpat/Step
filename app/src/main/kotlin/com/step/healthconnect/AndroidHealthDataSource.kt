@@ -2,6 +2,7 @@ package com.step.healthconnect
 
 import android.content.Context
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.request.AggregateGroupByDurationRequest
@@ -17,6 +18,9 @@ class AndroidHealthDataSource(private val context: Context) : HealthDataSource {
         HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> HealthAvailability.UPDATE_REQUIRED
         else -> HealthAvailability.UNAVAILABLE
     }
+
+    override fun backgroundReadSupported(): Boolean =
+        client.features.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
 
     override suspend fun grantedPermissions(): Set<String> = client.permissionController.getGrantedPermissions()
 

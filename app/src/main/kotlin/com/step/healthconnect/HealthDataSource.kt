@@ -16,6 +16,7 @@ object HealthPermissions {
 
 interface HealthDataSource {
     fun availability(): HealthAvailability
+    fun backgroundReadSupported(): Boolean
     suspend fun grantedPermissions(): Set<String>
     suspend fun readHourlySteps(from: Instant, to: Instant): List<HourSteps>
 }

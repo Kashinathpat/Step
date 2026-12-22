@@ -218,7 +218,8 @@ private fun HealthRow(state: HealthUiState, last: Boolean, actions: SettingsActi
             HealthUiState.UpdateRequired -> "Update Health Connect from the Play Store to import your steps."
             HealthUiState.NotConnected -> "Import past steps from other apps. Read-only: Step never changes your data."
             is HealthUiState.Connected -> "${syncText(state.syncing, state.failed, state.lastSyncMillis, "Synced", "Connected")} Read-only: Step never changes your data." +
-                if (state.hasHistory) "" else " Only the last 30 days can be imported until you allow access to past data."
+                (if (state.hasHistory) "" else " Only the last 30 days can be imported until you allow access to past data.") +
+                if (state.backgroundMissing) " It syncs only while Step is open until you allow background access." else ""
         },
         below = when {
             state == HealthUiState.NotConnected -> ({ SmallButton("Connect", actions.onConnectHealth, colors = ButtonDefaults.buttonColors()) })
@@ -227,6 +228,7 @@ private fun HealthRow(state: HealthUiState, last: Boolean, actions: SettingsActi
                     SmallButton("Sync now", actions.onSyncHealth, enabled = !connected.syncing, colors = ButtonDefaults.buttonColors())
                     SmallButton("Re-import", actions.onReimportHealth, enabled = !connected.syncing)
                     if (!connected.hasHistory) SmallButton("Allow past data", actions.onConnectHealth)
+                    if (connected.backgroundMissing) SmallButton("Allow in background", actions.onConnectHealth)
                 }
             })
             else -> null

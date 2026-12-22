@@ -141,6 +141,15 @@ class SettingsContentTest {
     }
 
     @Test
+    fun missingBackgroundAccessIsExplainedAndCanBeAllowed() {
+        show(HealthUiState.Connected(lastSyncMillis = 1L, syncing = false, failed = false, backgroundMissing = true))
+        rule.onNodeWithText("syncs only while Step is open", substring = true).assertExists()
+        rule.onNodeWithText("Allow past data").assertDoesNotExist()
+        rule.onNodeWithText("Allow in background").performClick()
+        assertEquals(1, connect)
+    }
+
+    @Test
     fun connectedStatesItIsReadOnly() {
         show(HealthUiState.Connected(lastSyncMillis = null, syncing = false, failed = false))
         textStarts("Step never changes your data.").assertIsDisplayed()

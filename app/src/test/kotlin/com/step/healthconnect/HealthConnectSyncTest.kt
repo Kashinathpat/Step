@@ -58,9 +58,9 @@ class HealthConnectSyncTest {
         source.granted = setOf(HealthPermissions.READ_HISTORY)
         assertEquals(HealthStatus.NotConnected, sync.status())
         source.granted = setOf(HealthPermissions.READ_STEPS)
-        assertEquals(HealthStatus.Connected(hasHistory = false), sync.status())
+        assertEquals(HealthStatus.Connected(hasHistory = false, BackgroundRead.NOT_ALLOWED), sync.status())
         source.granted = HealthPermissions.ALL
-        assertEquals(HealthStatus.Connected(hasHistory = true), sync.status())
+        assertEquals(HealthStatus.Connected(hasHistory = true, BackgroundRead.ALLOWED), sync.status())
     }
 
     @Test
@@ -145,5 +145,28 @@ class HealthConnectSyncTest {
         db.healthDao().replaceRange(0, Long.MAX_VALUE, listOf(HcHourEntity(hour(today.plusDays(40), 9), 700)))
         source.stepsByHour[hour(today, 9)] = 500
         assertEquals(SyncReport(1), sync.sync())
+    }
+
+    @Test
+    fun aBackgroundSyncNeedsBackgroundAccess() = runTest {
+        source.granted = setOf(HealthPermissions.READ_STEPS)
+        assertNull(sync.sync(inBackground = true))
+        assertTrue(source.reads.isEmpty())
+        assertNotNull(sync.sync())
+        source.reads.clear()
+        source.granted = HealthPermissions.ALL
+        assertNotNull(sync.sync(inBackground = true))
+        assertTrue(source.reads.isNotEmpty())
+    }
+
+    @Test
+    fun backgroundAccessIsOnlyMissingWhereThePhoneSupportsIt() = runTest {
+        fun status(value: HealthStatus) = (value as HealthStatus.Connected).background
+        source.granted = setOf(HealthPermissions.READ_STEPS)
+        assertEquals(BackgroundRead.NOT_ALLOWED, status(sync.status()))
+        source.backgroundSupported = false
+        assertEquals(BackgroundRead.UNSUPPORTED, status(sync.status()))
+        source.granted = HealthPermissions.ALL
+        assertEquals(BackgroundRead.ALLOWED, status(sync.status()))
     }
 }

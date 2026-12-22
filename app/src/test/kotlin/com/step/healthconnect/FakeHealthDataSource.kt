@@ -10,10 +10,13 @@ class FakeHealthDataSource(
     val stepsByHour = mutableMapOf<Long, Int>()
     val reads = mutableListOf<Pair<Instant, Instant>>()
     var failReads = false
+    var backgroundSupported = true
     var overlapped = false
     private var reading = false
 
     override fun availability() = availability
+
+    override fun backgroundReadSupported() = backgroundSupported
 
     override suspend fun grantedPermissions() = granted
 

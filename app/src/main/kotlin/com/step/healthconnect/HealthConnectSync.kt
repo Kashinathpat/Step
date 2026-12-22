@@ -14,8 +14,10 @@ sealed interface HealthStatus {
     data object Unavailable : HealthStatus
     data object UpdateRequired : HealthStatus
     data object NotConnected : HealthStatus
-    data class Connected(val hasHistory: Boolean) : HealthStatus
+    data class Connected(val hasHistory: Boolean, val background: BackgroundRead) : HealthStatus
 }
+
+enum class BackgroundRead { ALLOWED, NOT_ALLOWED, UNSUPPORTED }
 
 data class SyncReport(val importedHours: Int)
 
@@ -36,11 +38,17 @@ class HealthConnectSync(
         }
         val granted = source.grantedPermissions()
         if (HealthPermissions.READ_STEPS !in granted) return HealthStatus.NotConnected
-        return HealthStatus.Connected(hasHistory = HealthPermissions.READ_HISTORY in granted)
+        val background = when {
+            HealthPermissions.READ_BACKGROUND in granted -> BackgroundRead.ALLOWED
+            source.backgroundReadSupported() -> BackgroundRead.NOT_ALLOWED
+            else -> BackgroundRead.UNSUPPORTED
+        }
+        return HealthStatus.Connected(HealthPermissions.READ_HISTORY in granted, background)
     }
 
-    suspend fun sync(full: Boolean = false): SyncReport? = running.withLock {
+    suspend fun sync(full: Boolean = false, inBackground: Boolean = false): SyncReport? = running.withLock {
         val status = status() as? HealthStatus.Connected ?: return@withLock null
+        if (inBackground && status.background != BackgroundRead.ALLOWED) return@withLock null
         val imported = importHours(status, full)
         profiles.setLastHealthSync(nowMillis())
         SyncReport(imported)
