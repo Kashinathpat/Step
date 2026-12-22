@@ -21,4 +21,5 @@
     <string name="walk_action_resume">Resume</string>
     <string name="walk_action_stop">Stop</string>
     <string name="widget_description">Steps, distance and calories for today</string>
+    <string name="notification_stalled">Step sensor not responding, trying again</string>
 </resources>

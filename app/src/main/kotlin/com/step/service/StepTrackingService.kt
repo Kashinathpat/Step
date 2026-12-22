@@ -60,10 +60,9 @@ class StepTrackingService : Service() {
         }
         scope.launch { container.tracking.run() }
         scope.launch {
-            combine(container.todaySummary().throttleLatest(NOTIFICATION_INTERVAL_MILLIS), container.profiles.appearance) { data, appearance -> data to appearance }
-                .collect { (data, appearance) ->
-                    notifications.notify(NOTIFICATION_ID, builder.build(CHANNEL_ID, data, appearance))
-                }
+            combine(container.todaySummary().throttleLatest(NOTIFICATION_INTERVAL_MILLIS), container.profiles.appearance, container.sensor.stalled) { data, appearance, stalled ->
+                builder.build(CHANNEL_ID, data, appearance, stalled)
+            }.collect { notifications.notify(NOTIFICATION_ID, it) }
         }
         scope.launch {
             container.todaySummary().distinctUntilChanged().throttleLatest(WIDGET_INTERVAL_MILLIS)

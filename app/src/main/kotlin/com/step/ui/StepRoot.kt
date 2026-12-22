@@ -228,10 +228,12 @@ private fun TodayRoute(
         initializer { TodayViewModel(container.steps, container.profiles) }
     })
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val sensorStalled by container.sensor.stalled.collectAsStateWithLifecycle()
     TodayContent(
         state = state,
         permissionGranted = permissionGranted,
         sensorAvailable = container.sensor.available,
+        sensorStalled = sensorStalled,
         onGrantPermission = onRequestPermission,
         onOpenDay = onOpenDay,
         onStartWalk = onStartWalk,

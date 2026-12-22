@@ -22,14 +22,14 @@ class StepNotificationBuilder(private val context: Context) {
     private val density = context.resources.displayMetrics.density
     private val bars = LastValueCache<List<Any>, Bitmap>()
 
-    fun build(channelId: String, data: TodaySummary, appearance: Appearance): Notification {
+    fun build(channelId: String, data: TodaySummary, appearance: Appearance, sensorStalled: Boolean = false): Notification {
         val scheme = SurfaceSchemes.notification(context, appearance)
         return NotificationParts.ongoing(context, channelId, openToday())
             .setColor(scheme.primary.toArgb())
             .setContentTitle(stepsText(data))
-            .setContentText("${data.distanceText} \u00B7 ${data.kcalText}")
+            .setContentText(if (sensorStalled) stalledText() else "${data.distanceText} \u00B7 ${data.kcalText}")
             .setStyle(Notification.DecoratedCustomViewStyle())
-            .setCustomContentView(content(data, scheme, contentWidthDp(), appearance.motion == MotionMode.EXPRESSIVE))
+            .setCustomContentView(content(data, scheme, contentWidthDp(), appearance.motion == MotionMode.EXPRESSIVE, sensorStalled))
             .build()
     }
 
@@ -38,7 +38,7 @@ class StepNotificationBuilder(private val context: Context) {
             .setContentTitle(context.getString(R.string.notification_waiting))
             .build()
 
-    fun content(data: TodaySummary, scheme: ColorScheme, widthDp: Float, wavy: Boolean): RemoteViews {
+    fun content(data: TodaySummary, scheme: ColorScheme, widthDp: Float, wavy: Boolean, sensorStalled: Boolean = false): RemoteViews {
         val goal = data.goalProgress
         val views = RemoteViews(context.packageName, R.layout.notification_step)
         views.setTextViewText(R.id.steps, stepsText(data))
@@ -51,7 +51,7 @@ class StepNotificationBuilder(private val context: Context) {
             views.setViewVisibility(R.id.bar, View.VISIBLE)
             views.setImageViewBitmap(R.id.bar, segments((goal.ratio * 100).toInt(), widthDp, scheme))
         }
-        views.setTextViewText(R.id.line, "${data.distanceText} \u00B7 ${data.kcalText} \u00B7 ${data.activeTime}")
+        views.setTextViewText(R.id.line, if (sensorStalled) stalledText() else "${data.distanceText} \u00B7 ${data.kcalText} \u00B7 ${data.activeTime}")
         return views
     }
 
@@ -59,6 +59,8 @@ class StepNotificationBuilder(private val context: Context) {
         bars.get(listOf(percent, widthDp, scheme.primary, scheme.tertiary)) {
             NotificationArt.segmentBar(widthDp, BAR_DP, density, percent, scheme)
         }
+
+    private fun stalledText() = context.getString(R.string.notification_stalled)
 
     private fun stepsText(data: TodaySummary) = context.getString(R.string.notification_title, Formatters.steps(data.steps))
 

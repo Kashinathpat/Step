@@ -46,6 +46,7 @@ fun TodayContent(
     state: TodayState,
     permissionGranted: Boolean,
     sensorAvailable: Boolean,
+    sensorStalled: Boolean,
     onGrantPermission: () -> Unit,
     onOpenDay: (LocalDate) -> Unit,
     onStartWalk: (() -> Unit)?,
@@ -69,6 +70,8 @@ fun TodayContent(
                 item { Notice("This phone has no step counter sensor, so steps cannot be tracked.", null, {}) }
             } else if (!permissionGranted) {
                 item { Notice("Allow physical activity access to count your steps.", "Allow", onGrantPermission) }
+            } else if (sensorStalled) {
+                item { Notice("The step sensor is not responding, so your count is on hold. Step keeps trying.", null, {}) }
             }
             item { GoalHero(state.stats.steps, state.goal, state.loaded, Modifier.padding(horizontal = 16.dp)) }
             item { StatTiles(state.stats, Modifier.padding(horizontal = 16.dp)) }

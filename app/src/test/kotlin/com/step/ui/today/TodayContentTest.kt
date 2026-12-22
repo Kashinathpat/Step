@@ -52,6 +52,7 @@ class TodayContentTest {
         permission: Boolean = true,
         sensor: Boolean = true,
         walking: Boolean = false,
+        stalled: Boolean = false,
         onGrant: () -> Unit = {},
     ) = rule.setContent {
         StepTheme {
@@ -59,6 +60,7 @@ class TodayContentTest {
                 state = state,
                 permissionGranted = permission,
                 sensorAvailable = sensor,
+                sensorStalled = stalled,
                 onGrantPermission = onGrant,
                 onOpenDay = { openedDay = it },
                 onStartWalk = if (walking) null else ({ walks++ }),
@@ -156,5 +158,11 @@ class TodayContentTest {
     fun missingSensorIsExplained() {
         show(TodayState(), sensor = false)
         rule.onNodeWithText("This phone has no step counter sensor, so steps cannot be tracked.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aSensorThatDoesNotRespondIsExplained() {
+        show(loaded, stalled = true)
+        rule.onNodeWithText("The step sensor is not responding", substring = true).assertExists()
     }
 }

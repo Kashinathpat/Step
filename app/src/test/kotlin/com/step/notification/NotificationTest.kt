@@ -258,6 +258,14 @@ class StepNotificationBuilderTest {
     }
 
     @Test
+    fun aStalledSensorReplacesTheDetailLine() {
+        val text = "Step sensor not responding, trying again"
+        val built = builder.build("tracking", data, appearance, sensorStalled = true)
+        assertEquals(text, built.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals(text, inflate(built.contentView).findViewById<TextView>(R.id.line).text.toString())
+    }
+
+    @Test
     fun standardMotionKeepsTheStillSegments() {
         val still = builder.build("tracking", data, appearance.copy(motion = MotionMode.STANDARD))
         val view = inflate(still.contentView)
