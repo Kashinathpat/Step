@@ -12,30 +12,23 @@
 
         <TextView
             android:id="@+id/steps"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/goal"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textAppearance="@android:style/TextAppearance.Material.Notification.Line2"
-            android:textSize="11sp" />
+            android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-        <ImageView
-            android:id="@+id/pill"
+        <TextView
+            android:id="@+id/status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:importantForAccessibility="no" />
+            android:layout_marginStart="8dp"
+            android:maxLines="1"
+            android:textSize="13sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <ImageView
@@ -54,5 +47,5 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textAppearance="@android:style/TextAppearance.Material.Notification.Line2"
-        android:textSize="11sp" />
+        android:textSize="13sp" />
 </LinearLayout>

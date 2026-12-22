@@ -19,10 +19,15 @@ data class GoalProgress(val steps: Int, val goal: Int) {
 
     fun summary(locale: Locale = Locale.getDefault()): String = when {
         steps < 1 -> "Take your first step"
-        !reached -> "${Formatters.steps(remaining, locale)} to go \u00B7 $remainingMinutes min"
-        stepsOver == 0 -> "Goal reached"
+        !reached -> "${status(locale)} \u00B7 $remainingMinutes min"
         ratio >= 2 -> String.format(locale, "%.1f\u00D7 your goal", floor(ratio * 10) / 10)
-        else -> "${Formatters.steps(stepsOver, locale)} over goal"
+        else -> status(locale)
+    }
+
+    fun status(locale: Locale = Locale.getDefault(), short: Boolean = false): String = when {
+        !reached -> "${Formatters.steps(remaining, locale)} to go"
+        stepsOver == 0 -> "Goal reached"
+        else -> "${Formatters.steps(stepsOver, locale)} over" + if (short) "" else " goal"
     }
 
     private companion object {

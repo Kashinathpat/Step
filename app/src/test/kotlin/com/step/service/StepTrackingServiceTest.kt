@@ -1,5 +1,6 @@
 package com.step.service
 
+import android.Manifest
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
@@ -34,6 +35,7 @@ class StepTrackingServiceTest {
     @Before
     fun setUp() {
         db = inMemoryDb(app)
+        shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
     }
 
     @After
@@ -70,5 +72,15 @@ class StepTrackingServiceTest {
         app.container = testContainer(db, memoryProfileRepository(), FakeStepSensorSource(available = false))
         val service = Robolectric.buildService(StepTrackingService::class.java).create().get()
         assertTrue(shadowOf(service).isStoppedBySelf)
+    }
+
+    @Test
+    fun stopsQuietlyWhenThePermissionWasTakenAway() {
+        shadowOf(app).denyPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
+        app.container = testContainer(db, memoryProfileRepository())
+        val controller = Robolectric.buildService(StepTrackingService::class.java).create()
+        assertTrue(shadowOf(controller.get()).isStoppedBySelf)
+        assertNull(shadowOf(controller.get()).lastForegroundNotification)
+        controller.destroy()
     }
 }

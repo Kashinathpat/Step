@@ -14,7 +14,7 @@ class WatchdogWorker(context: Context, params: WorkerParameters) : CoroutineWork
         container.tracking.sync()
         runCatching { container.miuiSync.sync() }
         runCatching { container.healthSync.sync() }
-        runCatching { WidgetUpdater.forceUpdate(applicationContext) }
+        runCatching { WidgetUpdater.update(applicationContext) }
         TrackingStarter.startIfEnabled(applicationContext)
         return Result.success()
     }

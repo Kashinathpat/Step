@@ -3,6 +3,7 @@ package com.step.miui
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.test
+import com.step.data.MiuiHourEntity
 import com.step.data.ProfileRepository
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
@@ -134,5 +135,12 @@ class MiuiStepSyncTest {
             assertEquals(1, awaitItem().size)
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun hoursStoredWithAClockSetAheadDoNotBlockLaterImports() = runTest {
+        db.miuiDao().replaceFrom(0, listOf(MiuiHourEntity(at(today.plusDays(40), 9), 700)))
+        source.intervals += interval(today, 9, 500)
+        assertEquals(1, sync.sync())
     }
 }

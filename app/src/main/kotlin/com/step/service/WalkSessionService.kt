@@ -10,8 +10,8 @@ import com.step.R
 import com.step.StepApp
 import com.step.domain.Appearance
 import com.step.notification.WalkNotificationBuilder
+import com.step.ui.theme.SurfaceSchemes
 import com.step.walk.WalkState
-import com.step.widget.WidgetPalettes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,7 +36,7 @@ class WalkSessionService : Service() {
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.channel_walk), NotificationManager.IMPORTANCE_LOW)
         )
-        startForeground(NOTIFICATION_ID, builder.placeholder(CHANNEL_ID, palette(Appearance())), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+        startForeground(NOTIFICATION_ID, builder.placeholder(CHANNEL_ID, scheme(Appearance())), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
 
         val container = (application as StepApp).container
         scope.launch { container.profiles.appearance.collect { appearance.value = it } }
@@ -50,7 +50,7 @@ class WalkSessionService : Service() {
             }
             recorder.state.distinctUntilChangedBy(::visibleParts).collect { state ->
                 when (state) {
-                    is WalkState.Active -> notifications.notify(NOTIFICATION_ID, builder.build(CHANNEL_ID, state, palette(appearance.value)))
+                    is WalkState.Active -> notifications.notify(NOTIFICATION_ID, builder.build(CHANNEL_ID, state, scheme(appearance.value)))
                     WalkState.Idle -> stopSelf()
                 }
             }
@@ -61,7 +61,7 @@ class WalkSessionService : Service() {
     private fun visibleParts(state: WalkState): Any = when (state) {
         WalkState.Idle -> state
         is WalkState.Active -> listOf(
-            state.snapshot.paused, state.locationOn, state.hasFix, (state.snapshot.distanceMeters / 10).toInt(), state.steps / STEPS_PER_UPDATE,
+            state.snapshot.paused, state.autoPaused, state.locationOn, state.hasFix, (state.snapshot.distanceMeters / 10).toInt(), state.steps / STEPS_PER_UPDATE,
         )
     }
 
@@ -81,7 +81,7 @@ class WalkSessionService : Service() {
         super.onDestroy()
     }
 
-    private fun palette(appearance: Appearance) = WidgetPalettes.forNotification(this, appearance)
+    private fun scheme(appearance: Appearance) = SurfaceSchemes.notification(this, appearance)
 
     companion object {
         const val ACTION_PAUSE = "com.step.action.WALK_PAUSE"

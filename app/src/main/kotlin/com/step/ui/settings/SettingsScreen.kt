@@ -7,8 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -114,8 +114,8 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, contentPaddi
                 Icons.Filled.Notifications, "Step notification", "Live count in the shade. When off, steps still catch up on opening.",
                 state.stepNotification, rowShape(first = true, last = false), actions.onStepNotification,
             )
-            SwitchRow(Icons.Filled.Widgets, "Hourly chart on 4\u00D72 widget", null, state.widgetOptions.pulseStrip, rowShape(first = false, last = true)) {
-                actions.onWidgetOptions(state.widgetOptions.copy(pulseStrip = it))
+            SwitchRow(Icons.Filled.Widgets, "Hourly chart on 4\u00D72 widget", null, state.widgetOptions.hourlyChart, rowShape(first = false, last = true)) {
+                actions.onWidgetOptions(state.widgetOptions.copy(hourlyChart = it))
             }
         }
 
@@ -217,14 +217,16 @@ private fun HealthRow(state: HealthUiState, last: Boolean, actions: SettingsActi
             HealthUiState.Unavailable -> "Not available on this phone."
             HealthUiState.UpdateRequired -> "Update Health Connect from the Play Store to import your steps."
             HealthUiState.NotConnected -> "Import past steps from other apps. Read-only: Step never changes your data."
-            is HealthUiState.Connected -> "${syncText(state.syncing, state.failed, state.lastSyncMillis, "Synced", "Connected")} Read-only: Step never changes your data."
+            is HealthUiState.Connected -> "${syncText(state.syncing, state.failed, state.lastSyncMillis, "Synced", "Connected")} Read-only: Step never changes your data." +
+                if (state.hasHistory) "" else " Only the last 30 days can be imported until you allow access to past data."
         },
         below = when {
             state == HealthUiState.NotConnected -> ({ SmallButton("Connect", actions.onConnectHealth, colors = ButtonDefaults.buttonColors()) })
             connected != null -> ({
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SmallButton("Sync now", actions.onSyncHealth, enabled = !connected.syncing, colors = ButtonDefaults.buttonColors())
                     SmallButton("Re-import", actions.onReimportHealth, enabled = !connected.syncing)
+                    if (!connected.hasHistory) SmallButton("Allow past data", actions.onConnectHealth)
                 }
             })
             else -> null

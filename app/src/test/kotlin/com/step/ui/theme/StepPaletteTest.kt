@@ -53,10 +53,12 @@ class StepPaletteTest {
             val label = "$accent dark=$dark"
             assertTrue("$label onPrimary", contrast(s.onPrimary, s.primary) >= 4.5)
             assertTrue("$label onPrimaryContainer", contrast(s.onPrimaryContainer, s.primaryContainer) >= 4.5)
+            assertTrue("$label onTertiary", contrast(s.onTertiary, s.tertiary) >= 4.5)
             assertTrue("$label onTertiaryContainer", contrast(s.onTertiaryContainer, s.tertiaryContainer) >= 4.5)
             assertTrue("$label onSurface", contrast(s.onSurface, s.background) >= 7.0)
             assertTrue("$label onSurfaceVariant", contrast(s.onSurfaceVariant, s.card) >= 4.5)
-            assertTrue("$label primary on card", contrast(s.primary, s.card) >= 3.0)
+            assertTrue("$label primary on card", contrast(s.primary, s.card) >= 4.5)
+            assertTrue("$label tertiary on card", contrast(s.tertiary, s.card) >= 4.5)
         }
     }
 
@@ -73,6 +75,6 @@ class StepPaletteTest {
     fun extrasFollowTheAccentAndTheme() {
         val olive = StepPalettes.extras(Accent.OLIVE, false)
         assertNotEquals(olive.accentMid, StepPalettes.extras(Accent.CLAY, false).accentMid)
-        assertNotEquals(olive.waveBase1, StepPalettes.extras(Accent.OLIVE, true).waveBase1)
+        assertNotEquals(olive.accentMid, StepPalettes.extras(Accent.OLIVE, true).accentMid)
     }
 }

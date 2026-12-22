@@ -2,7 +2,6 @@
 <resources>
     <string name="channel_tracking">Step tracking</string>
     <string name="notification_title">%1$s steps</string>
-    <string name="notification_text">%1$s km  |  %2$s kcal</string>
     <string name="notification_waiting">Counting your steps</string>
     <string name="channel_walk">GPS walk</string>
     <string name="walk_waiting">Waiting for GPS</string>
@@ -10,15 +9,14 @@
     <string name="walk_title_no_pace">%1$s km</string>
     <string name="walk_location_off">Location is off</string>
     <string name="walk_location_off_text">%1$s steps \u00B7 Turn on location to track distance</string>
-    <string name="walk_live">LIVE GPS</string>
-    <string name="walk_paused_label">PAUSED</string>
+    <string name="walk_walking">Walking</string>
+    <string name="walk_paused">Paused</string>
+    <string name="walk_auto_paused">Auto-paused</string>
     <string name="walk_steps">%1$s steps</string>
     <string name="walk_label_km">km</string>
     <string name="walk_label_pace">pace /km</string>
     <string name="walk_label_time">time</string>
     <string name="walk_route_description">Route so far</string>
-    <string name="walk_text_walking">%1$s steps \u00B7 Walking</string>
-    <string name="walk_text_paused">%1$s steps \u00B7 Paused \u00B7 %2$s</string>
     <string name="walk_action_pause">Pause</string>
     <string name="walk_action_resume">Resume</string>
     <string name="walk_action_stop">Stop</string>

@@ -98,17 +98,17 @@ class ProfileRepositoryTest {
     @Test
     fun widgetOptionsDefaultToEverythingOn() = runTest {
         val repo = memoryProfileRepository()
-        assertEquals(WidgetOptions(pulseStrip = true), repo.widgetOptions.first())
+        assertEquals(WidgetOptions(hourlyChart = true), repo.widgetOptions.first())
     }
 
     @Test
     fun widgetOptionsRoundTripAndStayApartFromOtherSettings() = runTest {
         val repo = memoryProfileRepository()
         repo.setAppearance(Appearance(ThemeMode.DARK, Accent.OCEAN))
-        repo.setWidgetOptions(WidgetOptions(pulseStrip = false))
-        assertEquals(WidgetOptions(pulseStrip = false), repo.widgetOptions.first())
-        repo.setWidgetOptions(WidgetOptions(pulseStrip = true))
-        assertEquals(WidgetOptions(pulseStrip = true), repo.widgetOptions.first())
+        repo.setWidgetOptions(WidgetOptions(hourlyChart = false))
+        assertEquals(WidgetOptions(hourlyChart = false), repo.widgetOptions.first())
+        repo.setWidgetOptions(WidgetOptions(hourlyChart = true))
+        assertEquals(WidgetOptions(hourlyChart = true), repo.widgetOptions.first())
         assertEquals(Accent.OCEAN, repo.appearance.first().accent)
         assertEquals(Profile(), repo.current())
     }
@@ -126,9 +126,9 @@ class ProfileRepositoryTest {
     @Test
     fun stepNotificationStaysApartFromTheOtherSettings() = runTest {
         val repo = memoryProfileRepository()
-        repo.setWidgetOptions(WidgetOptions(pulseStrip = false))
+        repo.setWidgetOptions(WidgetOptions(hourlyChart = false))
         repo.setStepNotification(false)
-        assertEquals(WidgetOptions(pulseStrip = false), repo.widgetOptions.first())
+        assertEquals(WidgetOptions(hourlyChart = false), repo.widgetOptions.first())
         assertEquals(Profile(), repo.current())
     }
 

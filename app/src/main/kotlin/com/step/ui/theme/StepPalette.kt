@@ -6,13 +6,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import com.step.domain.Accent
 
-data class StepExtraColors(
-    val accentMid: Color,
-    val waveBase1: Color,
-    val waveBase2: Color,
-    val waveOverflow1: Color,
-    val waveOverflow2: Color,
-)
+data class StepExtraColors(val accentMid: Color)
 
 private class Tokens(
     val background: Long,
@@ -72,18 +66,7 @@ object StepPalettes {
         )
     }
 
-    fun extras(accent: Accent, dark: Boolean): StepExtraColors {
-        val t = tokens(accent, dark)
-        val primary = Color(t.primary)
-        val tertiary = Color(t.tertiary)
-        return StepExtraColors(
-            accentMid = Color(t.accentMid),
-            waveBase1 = primary.copy(alpha = if (dark) 0.22f else 0.32f),
-            waveBase2 = primary.copy(alpha = if (dark) 0.26f else 0.22f),
-            waveOverflow1 = tertiary.copy(alpha = if (dark) 0.28f else 0.32f),
-            waveOverflow2 = tertiary.copy(alpha = if (dark) 0.20f else 0.22f),
-        )
-    }
+    fun extras(accent: Accent, dark: Boolean) = StepExtraColors(Color(tokens(accent, dark).accentMid))
 
     private fun tokens(accent: Accent, dark: Boolean): Tokens = when (accent) {
         Accent.OLIVE -> if (dark) OliveDark else OliveLight

@@ -28,10 +28,9 @@
                 android:id="@+id/status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.06"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -43,7 +42,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textAppearance="@android:style/TextAppearance.Material.Notification.Line2"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -67,7 +66,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
-                    android:textSize="17sp"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -75,32 +74,7 @@
                     android:layout_height="wrap_content"
                     android:text="@string/walk_label_km"
                     android:textAppearance="@android:style/TextAppearance.Material.Notification.Line2"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center_horizontal"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/pace"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
-                    android:textSize="17sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/walk_label_pace"
-                    android:textAppearance="@android:style/TextAppearance.Material.Notification.Line2"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -117,7 +91,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
-                    android:textSize="17sp"
+                    android:textSize="18sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -127,7 +101,7 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
-                    android:textSize="17sp"
+                    android:textSize="18sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
 
@@ -136,7 +110,32 @@
                     android:layout_height="wrap_content"
                     android:text="@string/walk_label_time"
                     android:textAppearance="@android:style/TextAppearance.Material.Notification.Line2"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/pace"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textAppearance="@android:style/TextAppearance.Material.Notification.Title"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/walk_label_pace"
+                    android:textAppearance="@android:style/TextAppearance.Material.Notification.Line2"
+                    android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>

@@ -1,20 +1,21 @@
 package com.step.widget
 
+import android.app.Application
+import android.graphics.Bitmap
 import android.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.testing.unit.runGlanceAppWidgetUnitTest
 import androidx.glance.testing.unit.hasContentDescription
-import androidx.glance.testing.unit.hasText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.step.domain.peakIndex
 import com.step.domain.Accent
 import com.step.domain.Appearance
 import com.step.domain.DayStats
 import com.step.domain.TodaySummary
-import com.step.domain.ThemeMode
 import com.step.domain.WidgetOptions
+import com.step.ui.theme.StepPalettes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
@@ -24,434 +25,170 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.GraphicsMode
 
-class TodaySummaryTest {
-    private val hourly = List(24) { if (it == 18) 1_120 else if (it == 7) 560 else 0 }
+private val hourly = List(24) { if (it == 18) 1_120 else if (it == 7) 560 else 0 }
 
+class TodaySummaryTest {
     @Test
     fun buildsFromDayStats() {
-        val data = TodaySummary.from(DayStats(6_543, 4_900.0, 151.7, 3_480_000, emptyList()), 8_000, hourly)
+        val data = TodaySummary.from(DayStats(6_543, 4_900.0, 1_151.7, 3_480_000, emptyList()), 8_000, hourly)
         assertEquals(6_543, data.steps)
-        assertEquals(8_000, data.goal)
-        assertEquals(4_900.0, data.distanceMeters, 0.0)
-        assertEquals(3_480_000, data.activeMillis)
+        assertEquals(1_457, data.goalProgress.remaining)
+        assertEquals("4.90 km", data.distanceText)
+        assertEquals("1,151 kcal", data.kcalText)
         assertEquals("58m", data.activeTime)
-        assertEquals(0.818f, data.progress, 0.001f)
         assertEquals(hourly, data.hourly)
-    }
-
-    @Test
-    fun progressIsClampedAndSafe() {
-        assertEquals(1f, TodaySummary(12_000, 8_000, 0.0, 0.0).progress, 0f)
-        assertEquals(0f, TodaySummary(100, 0, 0.0, 0.0).progress, 0f)
-        assertEquals(0f, TodaySummary.EMPTY.progress, 0f)
-    }
-
-    @Test
-    fun overflowIsTheShareBeyondTheGoal() {
-        assertEquals(0f, TodaySummary(7_999, 8_000, 0.0, 0.0).overflow, 0f)
-        assertEquals(0.5f, TodaySummary(12_000, 8_000, 0.0, 0.0).overflow, 0.001f)
-        assertEquals(1f, TodaySummary(30_000, 8_000, 0.0, 0.0).overflow, 0f)
-        assertEquals(0f, TodaySummary(100, 0, 0.0, 0.0).overflow, 0f)
-    }
-
-    @Test
-    fun overflowStepsCountOnlyWhatIsOverTheGoal() {
-        assertEquals(0, TodaySummary(7_999, 8_000, 0.0, 0.0).overflowSteps)
-        assertEquals(3_500, TodaySummary(11_500, 8_000, 0.0, 0.0).overflowSteps)
-        assertEquals(0, TodaySummary(500, 0, 0.0, 0.0).overflowSteps)
-    }
-
-    @Test
-    fun percentIsNotCapped() {
-        assertEquals(81, TodaySummary(6_543, 8_000, 0.0, 0.0).percent)
-        assertEquals(150, TodaySummary(12_000, 8_000, 0.0, 0.0).percent)
-        assertEquals(0, TodaySummary(100, 0, 0.0, 0.0).percent)
-    }
-
-    @Test
-    fun goalIsReachedAtExactlyTheGoal() {
-        assertFalse(TodaySummary(7_999, 8_000, 0.0, 0.0).reached)
-        assertTrue(TodaySummary(8_000, 8_000, 0.0, 0.0).reached)
-        assertFalse(TodaySummary(5, 0, 0.0, 0.0).reached)
-    }
-
-    @Test
-    fun peakHourIsTheBusiestHour() {
-        assertEquals(18, TodaySummary(1, 8_000, 0.0, 0.0, hourly = hourly).peakHour)
-        assertNull(TodaySummary.EMPTY.peakHour)
-    }
-
-    @Test
-    fun throttleAllowsOneUpdatePerInterval() {
-        var now = 1_000L
-        val throttle = UpdateThrottle(30_000) { now }
-        assertTrue(throttle.tryAcquire())
-        now += 29_999
-        assertFalse(throttle.tryAcquire())
-        now += 1
-        assertTrue(throttle.tryAcquire())
-        assertFalse(throttle.tryAcquire())
-    }
-
-    @Test
-    fun throttleAllowsFirstCallEvenAtTimeZero() {
-        assertTrue(UpdateThrottle(30_000) { 0L }.tryAcquire())
     }
 }
 
 class WidgetLayoutTest {
+    private fun of(width: Int, height: Int) = WidgetLayout.forSize(DpSize(width.dp, height.dp))
+
     @Test
-    fun sizesMapToTheFourDesigns() {
-        assertEquals(WidgetLayout.POCKET, WidgetLayout.forSize(DpSize(156.dp, 156.dp)))
-        assertEquals(WidgetLayout.PILL, WidgetLayout.forSize(DpSize(328.dp, 72.dp)))
-        assertEquals(WidgetLayout.HORIZON, WidgetLayout.forSize(DpSize(328.dp, 152.dp)))
-        assertEquals(WidgetLayout.OVERVIEW, WidgetLayout.forSize(DpSize(328.dp, 236.dp)))
+    fun sizesMapToTheFiveDesigns() {
+        assertEquals(WidgetLayout.LOBED, of(156, 156))
+        assertEquals(WidgetLayout.SHORT, of(156, 72))
+        assertEquals(WidgetLayout.SLIM, of(328, 72))
+        assertEquals(WidgetLayout.WIDE, of(328, 152))
+        assertEquals(WidgetLayout.TALL, of(328, 236))
     }
 
     @Test
-    fun narrowWidgetsAreAlwaysThePocketDesign() {
-        assertEquals(WidgetLayout.POCKET, WidgetLayout.forSize(DpSize(110.dp, 300.dp)))
-        assertEquals(WidgetLayout.POCKET, WidgetLayout.forSize(DpSize(150.dp, 60.dp)))
+    fun boundariesBelongToTheLargerDesign() {
+        assertEquals(WidgetLayout.SLIM, of(320, 99))
+        assertEquals(WidgetLayout.WIDE, of(320, 100))
+        assertEquals(WidgetLayout.WIDE, of(320, 199))
+        assertEquals(WidgetLayout.TALL, of(320, 200))
+        assertEquals(WidgetLayout.LOBED, of(199, 152))
+        assertEquals(WidgetLayout.WIDE, of(200, 152))
+        assertEquals(WidgetLayout.LOBED, of(110, 300))
     }
 
     @Test
-    fun boundariesAreInclusiveOfTheLargerDesign() {
-        assertEquals(WidgetLayout.PILL, WidgetLayout.forSize(DpSize(320.dp, 99.dp)))
-        assertEquals(WidgetLayout.HORIZON, WidgetLayout.forSize(DpSize(320.dp, 100.dp)))
-        assertEquals(WidgetLayout.HORIZON, WidgetLayout.forSize(DpSize(320.dp, 189.dp)))
-        assertEquals(WidgetLayout.OVERVIEW, WidgetLayout.forSize(DpSize(320.dp, 190.dp)))
-        assertEquals(WidgetLayout.POCKET, WidgetLayout.forSize(DpSize(199.dp, 152.dp)))
-        assertEquals(WidgetLayout.HORIZON, WidgetLayout.forSize(DpSize(200.dp, 152.dp)))
+    fun scaleFollowsTheTighterSideWithinLimits() {
+        assertEquals(1f, WidgetLayout.TALL.scale(DpSize(390.dp, 276.dp)), 0.001f)
+        assertEquals(0.9f, WidgetLayout.WIDE.scale(DpSize(351.dp, 190.dp)), 0.001f)
+        assertEquals(0.8f, WidgetLayout.WIDE.scale(DpSize(210.dp, 110.dp)), 0.001f)
+        assertEquals(1.25f, WidgetLayout.SLIM.scale(DpSize(800.dp, 200.dp)), 0.001f)
+        assertEquals(2f, WidgetLayout.LOBED.scale(DpSize(376.dp, 500.dp)), 0.001f)
     }
 }
 
 @RunWith(AndroidJUnit4::class)
-class WidgetPaletteTest {
-    private val olive = Appearance(ThemeMode.SYSTEM, Accent.OLIVE)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class WidgetArtTest {
+    private val context = ApplicationProvider.getApplicationContext<Application>()
+    private val scheme = StepPalettes.scheme(Accent.OLIVE, dark = true)
+    private val style = WidgetStyle(scheme)
+    private val sizes = mapOf(
+        WidgetLayout.TALL to DpSize(390.dp, 276.dp),
+        WidgetLayout.WIDE to DpSize(390.dp, 164.dp),
+        WidgetLayout.SLIM to DpSize(390.dp, 80.dp),
+        WidgetLayout.SHORT to DpSize(188.dp, 80.dp),
+        WidgetLayout.LOBED to DpSize(188.dp, 188.dp),
+    )
+    private val fresh = TodaySummary.EMPTY
+    private val onTheWay = TodaySummary(6_543, 8_000, 4_900.0, 151.0, 3_480_000, hourly)
+    private val over = TodaySummary(10_800, 8_000, 8_090.0, 249.0, 5_760_000, hourly)
+    private val huge = TodaySummary(102_480, 8_000, 76_760.0, 2_365.0, 54_480_000, hourly)
+
+    private fun render(layout: WidgetLayout, data: TodaySummary, style: WidgetStyle = this.style) =
+        WidgetArt.render(context, sizes.getValue(layout), data, style)
+
+    private fun Bitmap.count(color: androidx.compose.ui.graphics.Color, xs: IntRange = 0 until width, ys: IntRange = 0 until height): Int {
+        val wanted = color.toArgb()
+        return xs.sumOf { x -> ys.count { y -> getPixel(x, y) == wanted } }
+    }
+
+    private fun Bitmap.edgeHas(color: androidx.compose.ui.graphics.Color) =
+        count(color, xs = width - 3 until width) > 0 || count(color, ys = 0..1) > 0 || count(color, ys = height - 2 until height) > 0
 
     @Test
-    fun systemThemeFollowsTheNightMode() {
-        assertEquals(Color.parseColor("#ADDB54"), WidgetPalettes.resolve(olive, systemNight = true).primary)
-        assertEquals(Color.parseColor("#476200"), WidgetPalettes.resolve(olive, systemNight = false).primary)
+    fun everyLayoutAndCountFillsTheRequestedSizeWithClearCorners() {
+        val density = context.resources.displayMetrics.density
+        for ((layout, size) in sizes) for (data in listOf(fresh, onTheWay, over, huge)) {
+            val bitmap = render(layout, data)
+            assertEquals("$layout", (size.width.value * density).toInt(), bitmap.width)
+            assertEquals("$layout", (size.height.value * density).toInt(), bitmap.height)
+            assertEquals("$layout", Color.TRANSPARENT, bitmap.getPixel(0, 0))
+            assertTrue("$layout ${data.steps}", bitmap.count(if (layout == WidgetLayout.LOBED && data.goalProgress.reached) scheme.onTertiaryContainer else scheme.onPrimaryContainer) > 20)
+        }
     }
 
     @Test
-    fun explicitThemeIgnoresTheNightMode() {
-        val dark = Appearance(ThemeMode.DARK, Accent.OCEAN)
-        assertEquals(
-            WidgetPalettes.resolve(dark, systemNight = true).surface,
-            WidgetPalettes.resolve(dark, systemNight = false).surface,
-        )
+    fun noTextReachesTheEdgeAtAnySize() {
+        for (width in listOf(110, 150, 199, 200, 250, 330, 400)) for (height in listOf(50, 78, 100, 152, 200, 276)) {
+            val bitmap = WidgetArt.render(context, DpSize(width.dp, height.dp), huge, style)
+            assertFalse("$width x $height", bitmap.edgeHas(scheme.onPrimaryContainer) || bitmap.edgeHas(scheme.onTertiaryContainer))
+        }
     }
 
     @Test
-    fun everyAccentAndThemeResolves() {
-        Accent.entries.forEach { accent ->
-            ThemeMode.entries.forEach { mode ->
-                listOf(true, false).forEach { night ->
-                    val palette = WidgetPalettes.resolve(Appearance(mode, accent), night)
-                    assertNotEquals("$accent $mode", palette.surface, palette.textPrimary)
-                    assertNotEquals("$accent $mode", palette.primary, palette.surface)
+    fun theSecondLapIsTertiaryOnlyAfterTheGoal() {
+        for (layout in listOf(WidgetLayout.TALL, WidgetLayout.WIDE, WidgetLayout.SLIM, WidgetLayout.SHORT)) {
+            assertEquals("$layout", 0, render(layout, onTheWay).count(scheme.tertiary))
+            assertTrue("$layout", render(layout, over).count(scheme.tertiary) > 20)
+        }
+    }
+
+    @Test
+    fun theTwoByTwoShapeTurnsTertiaryAtTheGoal() {
+        assertTrue(render(WidgetLayout.LOBED, onTheWay).count(scheme.primaryContainer) > 1_000)
+        val reached = render(WidgetLayout.LOBED, onTheWay.copy(steps = 8_000))
+        assertTrue(reached.count(scheme.tertiaryContainer) > 1_000)
+        assertEquals(0, reached.count(scheme.primaryContainer))
+    }
+
+    private fun Bitmap.chartPixels() = count(scheme.primary, xs = width / 2 until width)
+
+    @Test
+    fun theHourlyChartCanBeTurnedOffOnTheWideWidgetOnly() {
+        val plain = WidgetStyle(scheme, hourlyChart = false)
+        assertTrue(render(WidgetLayout.WIDE, onTheWay).chartPixels() > 0)
+        assertEquals(0, render(WidgetLayout.WIDE, onTheWay, plain).chartPixels())
+        assertTrue(render(WidgetLayout.TALL, onTheWay, plain).sameAs(render(WidgetLayout.TALL, onTheWay)))
+    }
+
+    @Test
+    fun aTallBarMarksTheBusiestHour() {
+        val bitmap = render(WidgetLayout.TALL, onTheWay)
+        val slot = bitmap.width * (390 - 44) / 390f / 24
+        val x = (bitmap.width * 22 / 390f + slot * 18 + slot / 3).toInt()
+        assertTrue(bitmap.count(scheme.primary, xs = x..x) > bitmap.height / 5)
+    }
+
+    @Test
+    fun standardMotionDrawsAPlainRing() {
+        assertFalse(render(WidgetLayout.WIDE, onTheWay).sameAs(render(WidgetLayout.WIDE, onTheWay, WidgetStyle(scheme, wavy = false))))
+    }
+
+    @Test
+    fun aDayWithoutHoursStillDraws() {
+        assertTrue(render(WidgetLayout.TALL, fresh.copy(hourly = emptyList())).count(scheme.onPrimaryContainer) > 20)
+    }
+
+    @Test
+    fun descriptionReadsTheWholeWidget() {
+        assertEquals("6,543 of 8,000 steps. 1,457 to go. 4.90 km, 151 kcal, 58m active", WidgetArt.description(onTheWay))
+        assertEquals("10,800 of 8,000 steps. 2,800 over goal. 8.09 km, 249 kcal, 1h 36m active", WidgetArt.description(over))
+    }
+
+    @Test
+    fun theWidgetIsOneDescribedPictureAtEverySize() {
+        sizes.values.forEach { size ->
+            runTest {
+                runGlanceAppWidgetUnitTest {
+                    setContext(context)
+                    setAppWidgetSize(size)
+                    provideComposable { StepWidgetContent(onTheWay, style) }
+                    onNode(hasContentDescription(WidgetArt.description(onTheWay))).assertExists()
                 }
             }
         }
-    }
-
-    @Test
-    fun colorsComeFromTheAppPalette() {
-        val palette = WidgetPalettes.resolve(Appearance(ThemeMode.LIGHT, Accent.CLAY), systemNight = false)
-        assertEquals(Color.parseColor("#9A3C00"), palette.primary)
-    }
-}
-
-@RunWith(AndroidJUnit4::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-class RendererTest {
-    private val palette = WidgetPalettes.resolve(
-        Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true,
-    )
-    private val density = 2f
-
-    private fun vertical(progress: Float, overflow: Float = 0f) =
-        TideRenderer.vertical(656, 304, density, 28f, progress, overflow, palette)
-
-    @Test
-    fun bitmapMatchesTheRequestedSize() {
-        val bitmap = vertical(0.5f)
-        assertEquals(656, bitmap.width)
-        assertEquals(304, bitmap.height)
-    }
-
-    @Test
-    fun cornersAreTransparentAndTheCardHasTheSurfaceColor() {
-        val bitmap = vertical(0f)
-        assertEquals(Color.TRANSPARENT, bitmap.getPixel(0, 0))
-        assertEquals(palette.surface, bitmap.getPixel(328, 150))
-    }
-
-    @Test
-    fun emptyProgressLeavesTheCardUntinted() {
-        val bitmap = vertical(0f)
-        assertEquals(palette.surface, bitmap.getPixel(100, 290))
-    }
-
-    @Test
-    fun progressTintsTheBottomAndLeavesTheTop() {
-        val bitmap = vertical(0.6f)
-        assertNotEquals(palette.surface, bitmap.getPixel(328, 290))
-        assertEquals(palette.surface, bitmap.getPixel(328, 20))
-    }
-
-    @Test
-    fun higherProgressRaisesTheTide() {
-        fun tinted(progress: Float) = (0 until 304).count { y -> vertical(progress).getPixel(328, y) != palette.surface }
-        assertTrue(tinted(0.8f) > tinted(0.3f))
-    }
-
-    @Test
-    fun overflowAddsASecondTintOverAFullTide() {
-        val plain = vertical(1f)
-        val over = vertical(1f, overflow = 0.6f)
-        assertNotEquals(plain.getPixel(328, 280), over.getPixel(328, 280))
-    }
-
-    @Test
-    fun horizontalTideFillsFromTheLeft() {
-        val bitmap = TideRenderer.horizontal(656, 144, density, 36f, 0.5f, 0f, palette)
-        assertNotEquals(palette.surface, bitmap.getPixel(60, 72))
-        assertEquals(palette.surface, bitmap.getPixel(600, 72))
-    }
-
-    @Test
-    fun pulseDrawsOnlyWhereThereAreBars() {
-        val values = List(12) { if (it == 6) 500 else 0 }
-        val bitmap = PulseRenderer.render(values, 184, 52, density, 3f, false, palette)
-        assertNotEquals(Color.TRANSPARENT, bitmap.getPixel(184 * 6 / 12 + 8, 5))
-        assertNotEquals(Color.TRANSPARENT, bitmap.getPixel(184 * 2 / 12 + 8, 50))
-        assertEquals(Color.TRANSPARENT, bitmap.getPixel(184 * 2 / 12 + 8, 5))
-    }
-
-    @Test
-    fun peakBarUsesTheAccentColorAndOverflowSwitchesToTheSecondary() {
-        val values = List(12) { if (it == 6) 500 else 100 }
-        val normal = PulseRenderer.render(values, 184, 52, density, 3f, false, palette)
-        val over = PulseRenderer.render(values, 184, 52, density, 3f, true, palette)
-        val x = 184 * 6 / 12 + 8
-        assertEquals(palette.primary, normal.getPixel(x, 40))
-        assertEquals(palette.secondary, over.getPixel(x, 40))
-    }
-
-    private fun chart(values: List<Int>, overflow: Boolean = false) =
-        PulseRenderer.renderChart(values, 640, 124, density, overflow, palette)
-
-    private val day = List(24) { if (it == 8) 740 else if (it == 18) 1_120 else 0 }
-
-    @Test
-    fun chartHasTheRequestedSize() {
-        val bitmap = chart(day)
-        assertEquals(640, bitmap.width)
-        assertEquals(124, bitmap.height)
-    }
-
-    @Test
-    fun chartDrawsYAxisLabelsInTheLeftGutter() {
-        val bitmap = chart(day)
-        val gutter = (PulseRenderer.CHART_GUTTER * density).toInt()
-        val painted = (0 until bitmap.height).count { y -> (0 until gutter).any { x -> bitmap.getPixel(x, y) != Color.TRANSPARENT } }
-        assertTrue("gutter rows painted: $painted", painted > 10)
-    }
-
-    @Test
-    fun chartDrawsXAxisLabelsBelowTheBars() {
-        val bitmap = chart(day)
-        val labelTop = bitmap.height - (PulseRenderer.CHART_LABEL_ROW * density).toInt()
-        val painted = (labelTop until bitmap.height).count { y -> (0 until bitmap.width).any { x -> bitmap.getPixel(x, y) != Color.TRANSPARENT } }
-        assertTrue("label rows painted: $painted", painted > 4)
-    }
-
-    @Test
-    fun chartPeakBarUsesTheAccentAndOverflowSwitchesToTheSecondary() {
-        val gutter = PulseRenderer.CHART_GUTTER
-        val slot = (640 / density - gutter) / 24
-        val x = ((gutter + 18 * slot + slot / 2) * density).toInt()
-        assertEquals(palette.primary, chart(day).getPixel(x, 90))
-        assertEquals(palette.secondary, chart(day, overflow = true).getPixel(x, 90))
-    }
-
-    @Test
-    fun chartOfNothingStillDrawsTheAxes() {
-        val bitmap = chart(List(24) { 0 })
-        val gutter = (PulseRenderer.CHART_GUTTER * density).toInt()
-        assertTrue((0 until bitmap.height).any { y -> (0 until gutter).any { x -> bitmap.getPixel(x, y) != Color.TRANSPARENT } })
-    }
-
-    @Test
-    fun emptyChartInputIsAnEmptyBitmap() {
-        assertEquals(Color.TRANSPARENT, chart(emptyList()).getPixel(50, 50))
-    }
-
-    @Test
-    fun emptyPulseIsAnEmptyBitmap() {
-        val bitmap = PulseRenderer.render(emptyList(), 100, 40, density, 3f, false, palette)
-        assertEquals(Color.TRANSPARENT, bitmap.getPixel(50, 20))
-    }
-}
-
-class PulseMathTest {
-    @Test
-    fun peakIsTheLargestPositiveBucket() {
-        assertNull(List(12) { 0 }.peakIndex())
-        assertEquals(3, listOf(0, 4, 2, 9, 1).peakIndex())
-    }
-
-    @Test
-    fun bucketsSumNeighbouringHours() {
-        val hourly = List(24) { it }
-        assertEquals(listOf(1, 5, 9, 13), PulseRenderer.bucket(hourly, 12).take(4))
-        assertEquals(24, PulseRenderer.bucket(hourly, 24).size)
-        assertEquals(hourly.sum(), PulseRenderer.bucket(hourly, 12).sum())
-    }
-
-    @Test
-    fun bucketHandlesDegenerateInput() {
-        assertEquals(emptyList<Int>(), PulseRenderer.bucket(emptyList(), 12))
-        assertEquals(emptyList<Int>(), PulseRenderer.bucket(List(24) { 1 }, 0))
-    }
-}
-
-@RunWith(AndroidJUnit4::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-class StepWidgetContentTest {
-    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-    private val palette = WidgetPalettes.resolve(Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true)
-    private val hourly = List(24) { if (it == 18) 1_120 else if (it == 7) 560 else 0 }
-    private val data = TodaySummary(6_407, 10_000, 4_340.0, 224.4, 3_480_000, hourly)
-    private val over = TodaySummary(13_500, 10_000, 9_100.0, 480.0, 7_200_000, hourly)
-
-    private val pocket = DpSize(156.dp, 156.dp)
-    private val pill = DpSize(328.dp, 72.dp)
-    private val horizon = DpSize(328.dp, 152.dp)
-    private val compact = DpSize(155.dp, 78.dp)
-    private val overview = DpSize(328.dp, 236.dp)
-
-    private fun run(size: DpSize, content: TodaySummary, options: WidgetOptions = WidgetOptions(), check: androidx.glance.appwidget.testing.unit.GlanceAppWidgetUnitTest.() -> Unit) = runTest {
-        runGlanceAppWidgetUnitTest {
-            setContext(context)
-            setAppWidgetSize(size)
-            provideComposable { StepWidgetContent(content, palette, options) }
-            check()
-        }
-    }
-
-    @Test
-    fun horizonShowsStepsGoalBadgeAndTelemetry() = run(horizon, data) {
-        onNode(hasText("6,407")).assertExists()
-        onNode(hasText("of 10,000")).assertExists()
-        onNode(hasText("64%")).assertExists()
-        onNode(hasText("4.34 km")).assertExists()
-        onNode(hasText("224 kcal")).assertExists()
-        onNode(hasText("58m")).assertExists()
-        onNode(hasText("Hourly pulse")).assertExists()
-    }
-
-    @Test
-    fun horizonOverflowBadgeShowsTheExtraSteps() = run(horizon, over) {
-        onNode(hasText("135% \u00B7 +3,500")).assertExists()
-    }
-
-    @Test
-    fun horizonHidesThePulseStripWhenTurnedOff() = run(horizon, data, WidgetOptions(pulseStrip = false)) {
-        onNode(hasText("Hourly pulse")).assertDoesNotExist()
-        onNode(hasText("6,407")).assertExists()
-    }
-
-    @Test
-    fun horizonShowsActiveTimeAsAPill() = run(horizon, data) {
-        onNode(hasText("58m")).assertExists()
-    }
-
-    @Test
-    fun noLayoutHasAWalkButton() {
-        listOf(horizon, pocket, pill, overview, compact).forEach { size ->
-            run(size, data) { onNode(hasContentDescription("Open walk")).assertDoesNotExist() }
-        }
-    }
-
-    @Test
-    fun pocketShowsTheCompactSummary() = run(pocket, data) {
-        onNode(hasText("6,407")).assertExists()
-        onNode(hasText("/ 10k steps")).assertExists()
-        onNode(hasText("4.34 km \u00B7 224 kcal")).assertExists()
-        onNode(hasText("64%")).assertExists()
-        onNode(hasText("Hourly pulse")).assertDoesNotExist()
-    }
-
-    @Test
-    fun pillShowsOneLineOfNumbers() = run(pill, data) {
-        onNode(hasText("6,407")).assertExists()
-        onNode(hasText("/ 10k steps")).assertExists()
-        onNode(hasText("4.3 km")).assertExists()
-        onNode(hasText("224")).assertExists()
-        onNode(hasText("64%")).assertExists()
-    }
-
-    @Test
-    fun narrowPillKeepsOnlyStepsAndPercent() = run(DpSize(230.dp, 72.dp), data) {
-        onNode(hasText("6,407")).assertExists()
-        onNode(hasText("64%")).assertExists()
-        onNode(hasText("4.3 km")).assertDoesNotExist()
-    }
-
-    @Test
-    fun compactPocketFitsTheShortTwoByOneSize() = run(compact, data) {
-        onNode(hasText("6,407")).assertExists()
-        onNode(hasText("/ 10k steps")).assertExists()
-        onNode(hasText("64%")).assertExists()
-        onNode(hasText("4.34 km \u00B7 224 kcal")).assertDoesNotExist()
-    }
-
-    @Test
-    fun mediumPocketShowsNoTelemetryStrip() = run(DpSize(156.dp, 110.dp), data) {
-        onNode(hasText("6,407")).assertExists()
-        onNode(hasText("4.34 km \u00B7 224 kcal")).assertDoesNotExist()
-    }
-
-    @Test
-    fun overviewAddsActiveTimeAndTheHourlyCard() = run(overview, data) {
-        onNode(hasText("Today")).assertExists()
-        onNode(hasText("6,407")).assertExists()
-        onNode(hasText("/ 10,000")).assertExists()
-        onNode(hasText("4.34 km")).assertExists()
-        onNode(hasText("224 kcal")).assertExists()
-        onNode(hasText("58m")).assertExists()
-        onNode(hasText("Steps by hour")).assertExists()
-        onNode(hasText("Peak 18:00")).assertExists()
-        onNode(hasContentDescription("Steps by hour chart")).assertExists()
-    }
-
-    @Test
-    fun overviewWithoutStepsHasNoPeak() = run(overview, TodaySummary.EMPTY) {
-        onNode(hasText("Peak 18:00")).assertDoesNotExist()
-        onNode(hasText("Steps by hour")).assertExists()
-    }
-
-    @Test
-    fun overviewKeepsTheHourlyCardWhenThePulseOptionIsOff() = run(overview, data, WidgetOptions(pulseStrip = false)) {
-        onNode(hasText("Steps by hour")).assertExists()
-    }
-
-    @Test
-    fun emptyDayStillRenders() = run(horizon, TodaySummary.EMPTY) {
-        onNode(hasText("0%")).assertExists()
-        onNode(hasText("0.00 km")).assertExists()
-        onNode(hasText("0 kcal")).assertExists()
     }
 }
 
@@ -475,7 +212,7 @@ class WidgetRefresherTest {
         assertEquals(1, refreshes)
         goal.value = 12_000
         assertEquals(2, refreshes)
-        options.value = WidgetOptions(pulseStrip = false)
+        options.value = WidgetOptions(hourlyChart = false)
         assertEquals(3, refreshes)
         scope.cancel()
     }

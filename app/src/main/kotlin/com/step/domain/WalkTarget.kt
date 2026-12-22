@@ -46,14 +46,7 @@ object WalkTargets {
                 (meters / THREE_KM_METERS).toFloat(), "3 km walk",
                 if (meters >= THREE_KM_METERS) REACHED else "${Formatters.kilometers(max(0.0, THREE_KM_METERS - meters), locale)} km left",
             )
-            WalkTarget.GOAL, WalkTarget.NONE -> TargetProgress(
-                goal.ratio.toFloat(), "${Formatters.steps(goal.steps, locale)} steps today",
-                when {
-                    !goal.reached -> "${Formatters.steps(goal.remaining, locale)} to go"
-                    goal.stepsOver == 0 -> "Goal reached"
-                    else -> "${Formatters.steps(goal.stepsOver, locale)} over goal"
-                },
-            )
+            WalkTarget.GOAL, WalkTarget.NONE -> TargetProgress(goal.ratio.toFloat(), "${Formatters.steps(goal.steps, locale)} steps today", goal.status(locale))
         }
 
     private const val REACHED = "Target reached"

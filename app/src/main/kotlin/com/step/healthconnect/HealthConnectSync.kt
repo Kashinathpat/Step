@@ -3,6 +3,8 @@ package com.step.healthconnect
 import com.step.data.HcHourEntity
 import com.step.data.HealthDao
 import com.step.data.ProfileRepository
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -24,6 +26,8 @@ class HealthConnectSync(
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
+    private val running = Mutex()
+
     suspend fun status(): HealthStatus {
         when (source.availability()) {
             HealthAvailability.UNAVAILABLE -> return HealthStatus.Unavailable
@@ -35,11 +39,11 @@ class HealthConnectSync(
         return HealthStatus.Connected(hasHistory = HealthPermissions.READ_HISTORY in granted)
     }
 
-    suspend fun sync(full: Boolean = false): SyncReport? {
-        val status = status() as? HealthStatus.Connected ?: return null
+    suspend fun sync(full: Boolean = false): SyncReport? = running.withLock {
+        val status = status() as? HealthStatus.Connected ?: return@withLock null
         val imported = importHours(status, full)
         profiles.setLastHealthSync(nowMillis())
-        return SyncReport(imported)
+        SyncReport(imported)
     }
 
     private suspend fun importHours(status: HealthStatus.Connected, full: Boolean): Int {
@@ -51,7 +55,7 @@ class HealthConnectSync(
         val startDay = if (full || latest == null) {
             earliest
         } else {
-            maxOf(earliest, Instant.ofEpochMilli(latest).atZone(z).toLocalDate().minusDays(RESYNC_DAYS))
+            maxOf(earliest, Instant.ofEpochMilli(minOf(latest, nowMillis())).atZone(z).toLocalDate().minusDays(RESYNC_DAYS))
         }
         val end = Instant.ofEpochMilli(nowMillis()).atZone(z).truncatedTo(ChronoUnit.HOURS).plusHours(1).toInstant()
 

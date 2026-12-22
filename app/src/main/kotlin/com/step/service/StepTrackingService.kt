@@ -14,12 +14,14 @@ import com.step.R
 import com.step.StepApp
 import com.step.domain.throttleLatest
 import com.step.notification.StepNotificationBuilder
+import com.step.tracking.TrackingStarter
 import com.step.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 class StepTrackingService : Service() {
@@ -35,6 +37,12 @@ class StepTrackingService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        registerReceiver(shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN))
+        // Android 14 throws if a health service comes back after the permission was taken away.
+        if (!TrackingStarter.hasPermission(this)) {
+            stopSelf()
+            return
+        }
         notifications = getSystemService(NotificationManager::class.java)
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.channel_tracking), NotificationManager.IMPORTANCE_LOW)
@@ -45,8 +53,6 @@ class StepTrackingService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, placeholder)
         }
-        registerReceiver(shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN))
-
         val container = container()
         if (!container.tracking.available) {
             stopSelf()
@@ -57,8 +63,11 @@ class StepTrackingService : Service() {
             combine(container.todaySummary().throttleLatest(NOTIFICATION_INTERVAL_MILLIS), container.profiles.appearance) { data, appearance -> data to appearance }
                 .collect { (data, appearance) ->
                     notifications.notify(NOTIFICATION_ID, builder.build(CHANNEL_ID, data, appearance))
-                    runCatching { WidgetUpdater.update(applicationContext) }
                 }
+        }
+        scope.launch {
+            container.todaySummary().distinctUntilChanged().throttleLatest(WIDGET_INTERVAL_MILLIS)
+                .collect { runCatching { WidgetUpdater.update(applicationContext) } }
         }
     }
 
@@ -78,5 +87,6 @@ class StepTrackingService : Service() {
         const val CHANNEL_ID = "tracking"
         const val NOTIFICATION_ID = 1
         const val NOTIFICATION_INTERVAL_MILLIS = 15_000L
+        const val WIDGET_INTERVAL_MILLIS = 30_000L
     }
 }

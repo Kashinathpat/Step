@@ -27,12 +27,12 @@ class StepApp : Application() {
             }
         }
         WidgetRefresher(profiles.appearance, profiles.dailyGoal, profiles.widgetOptions, appScope) {
-            WidgetUpdater.forceUpdate(this)
+            WidgetUpdater.update(this)
         }.start()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        appScope.launch { runCatching { WidgetUpdater.forceUpdate(this@StepApp) } }
+        appScope.launch { runCatching { WidgetUpdater.update(this@StepApp) } }
     }
 }

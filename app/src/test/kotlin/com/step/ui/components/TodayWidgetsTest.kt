@@ -19,12 +19,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
@@ -117,6 +122,16 @@ class TodayWidgetsTest {
             click(Offset((width * (20.5f / 24f)), height * 0.7f))
         }
         assertEquals(listOf(5, 20), picks)
+    }
+
+    @Test
+    fun aScreenReaderCanStepThroughTheHours() {
+        var selected by mutableIntStateOf(7)
+        rule.setContent { StepTheme { HourlyBars(List(24) { it * 10 }, selected, { selected = it }) } }
+        val chart = rule.onNodeWithContentDescription("Hourly steps chart, 2,760 steps in total")
+        chart.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "07:00\u201308:00 \u00B7 70"))
+        chart.performSemanticsAction(SemanticsActions.SetProgress) { it(8f) }
+        chart.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "08:00\u201309:00 \u00B7 80"))
     }
 
     @Test

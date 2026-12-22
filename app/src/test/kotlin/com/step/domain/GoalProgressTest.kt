@@ -53,4 +53,12 @@ class GoalProgressTest {
         assertEquals("0% of goal", p(0).dayBadge())
         assertEquals("99% of goal", p(9_999).dayBadge())
     }
+
+    @Test
+    fun statusHasAShortFormForSmallSpaces() {
+        assertEquals("780 to go", p(9_220).status(us, short = true))
+        assertEquals("Goal reached", p(10_000).status(us, short = true))
+        assertEquals("3,500 over", p(13_500).status(us, short = true))
+        assertEquals("3,500 over goal", p(13_500).status(us))
+    }
 }

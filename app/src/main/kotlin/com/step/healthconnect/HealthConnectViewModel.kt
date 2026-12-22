@@ -19,6 +19,7 @@ sealed interface HealthUiState {
         val lastSyncMillis: Long?,
         val syncing: Boolean,
         val failed: Boolean,
+        val hasHistory: Boolean = true,
     ) : HealthUiState
 }
 
@@ -36,7 +37,7 @@ class HealthConnectViewModel(
             HealthStatus.Unavailable -> HealthUiState.Unavailable
             HealthStatus.UpdateRequired -> HealthUiState.UpdateRequired
             HealthStatus.NotConnected -> HealthUiState.NotConnected
-            is HealthStatus.Connected -> HealthUiState.Connected(last, syncing, error)
+            is HealthStatus.Connected -> HealthUiState.Connected(last, syncing, error, s.hasHistory)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HealthUiState.Loading)
 

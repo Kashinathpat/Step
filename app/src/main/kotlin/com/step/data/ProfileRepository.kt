@@ -42,7 +42,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
             manualStrideCm = prefs[MANUAL_STRIDE],
             strideSlope = prefs[STRIDE_SLOPE] ?: defaults.strideSlope,
         )
-    }
+    }.distinctUntilChanged()
 
     val lastHealthSync: Flow<Long?> = store.data.map { it[LAST_HEALTH_SYNC] }
 
@@ -59,7 +59,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
     }
 
     val widgetOptions: Flow<WidgetOptions> = store.data.map { prefs ->
-        WidgetOptions(pulseStrip = prefs[WIDGET_PULSE_STRIP] ?: true)
+        WidgetOptions(hourlyChart = prefs[WIDGET_HOURLY_CHART] ?: true)
     }
 
     val stepNotification: Flow<Boolean> = store.data.map { it[STEP_NOTIFICATION] ?: true }
@@ -125,7 +125,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
     }
 
     suspend fun setWidgetOptions(options: WidgetOptions) {
-        store.edit { it[WIDGET_PULSE_STRIP] = options.pulseStrip }
+        store.edit { it[WIDGET_HOURLY_CHART] = options.hourlyChart }
     }
 
     suspend fun setStepNotification(enabled: Boolean) {
@@ -161,7 +161,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACCENT = stringPreferencesKey("accent")
         val MOTION_MODE = stringPreferencesKey("motion_mode")
-        val WIDGET_PULSE_STRIP = booleanPreferencesKey("widget_pulse_strip")
+        val WIDGET_HOURLY_CHART = booleanPreferencesKey("widget_pulse_strip")
         val FINISHED_SETUP = stringSetPreferencesKey("finished_setup")
         val AUTO_PAUSE = booleanPreferencesKey("auto_pause")
         val STEP_NOTIFICATION = booleanPreferencesKey("step_notification")

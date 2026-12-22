@@ -133,6 +133,14 @@ class SettingsContentTest {
     }
 
     @Test
+    fun missingAccessToPastDataIsExplainedAndCanBeAllowed() {
+        show(HealthUiState.Connected(lastSyncMillis = 1L, syncing = false, failed = false, hasHistory = false))
+        rule.onNodeWithText("Only the last 30 days", substring = true).assertExists()
+        rule.onNodeWithText("Allow past data").performClick()
+        assertEquals(1, connect)
+    }
+
+    @Test
     fun connectedStatesItIsReadOnly() {
         show(HealthUiState.Connected(lastSyncMillis = null, syncing = false, failed = false))
         textStarts("Step never changes your data.").assertIsDisplayed()
@@ -358,15 +366,15 @@ class SettingsContentTest {
     fun widgetOptionIsShownAndToggled() {
         show(HealthUiState.Loading)
         rule.onNodeWithText("Hourly chart on 4\u00D72 widget").performClick()
-        assertEquals(WidgetOptions(pulseStrip = false), widgetChanges.last())
+        assertEquals(WidgetOptions(hourlyChart = false), widgetChanges.last())
     }
 
     @Test
     fun turnedOffPulseStripIsReflectedInTheSwitch() {
-        widgetOptions = WidgetOptions(pulseStrip = false)
+        widgetOptions = WidgetOptions(hourlyChart = false)
         show(HealthUiState.Loading)
         rule.onNodeWithText("Hourly chart on 4\u00D72 widget").performClick()
-        assertEquals(WidgetOptions(pulseStrip = true), widgetChanges.last())
+        assertEquals(WidgetOptions(hourlyChart = true), widgetChanges.last())
     }
 
     @Test

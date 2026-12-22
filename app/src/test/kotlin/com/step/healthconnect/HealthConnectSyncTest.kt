@@ -2,14 +2,18 @@ package com.step.healthconnect
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.step.data.HcHourEntity
 import com.step.data.ProfileRepository
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
 import com.step.data.memoryProfileRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -125,5 +129,21 @@ class HealthConnectSyncTest {
         assertTrue(result.isFailure)
         assertNull(profiles.lastHealthSync.first())
         assertNotNull(sync.status())
+    }
+
+    @Test
+    fun twoSyncsAtOnceTakeTurns() = runTest {
+        source.stepsByHour[hour(today, 9)] = 500
+        val both = List(2) { async { sync.sync(full = true) } }.awaitAll()
+        assertEquals(listOf(SyncReport(1), SyncReport(1)), both)
+        assertFalse(source.overlapped)
+        assertEquals(mapOf(hour(today, 9) to 500), storedHours())
+    }
+
+    @Test
+    fun hoursStoredWithAClockSetAheadDoNotBlockLaterImports() = runTest {
+        db.healthDao().replaceRange(0, Long.MAX_VALUE, listOf(HcHourEntity(hour(today.plusDays(40), 9), 700)))
+        source.stepsByHour[hour(today, 9)] = 500
+        assertEquals(SyncReport(1), sync.sync())
     }
 }

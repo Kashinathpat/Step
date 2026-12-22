@@ -7,18 +7,17 @@ import android.widget.Chronometer
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.compose.ui.graphics.toArgb
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.MainActivity
 import com.step.R
 import com.step.domain.Accent
-import com.step.domain.Appearance
-import com.step.domain.ThemeMode
 import com.step.domain.TrackPoint
 import com.step.domain.WalkSnapshot
 import com.step.service.WalkSessionService
+import com.step.ui.theme.StepPalettes
 import com.step.walk.WalkState
-import com.step.widget.WidgetPalettes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -36,7 +35,7 @@ class WalkNotificationTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val clock = 5_000_000L
     private val builder = WalkNotificationBuilder(context) { clock }
-    private val palette = WidgetPalettes.resolve(Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true)
+    private val scheme = StepPalettes.scheme(Accent.OLIVE, dark = true)
     private val route = (0..20).map { TrackPoint(it * 10_000L, 12.0 + it * 0.0002, 77.0 + it * 0.0001, it * 30.0) }
 
     private fun snapshot(paused: Boolean = false, current: Long? = 668_000, average: Long = 690_000, distance: Double = 2_340.0, route: List<TrackPoint> = this.route) =
@@ -45,9 +44,9 @@ class WalkNotificationTest {
     private fun active(snapshot: WalkSnapshot = snapshot(), hasFix: Boolean = true) =
         WalkState.Active(snapshot, steps = 3_040, hasFix = hasFix, startMillis = 0)
 
-    private fun build(state: WalkState.Active = active()): Notification = builder.build("walk", state, palette)
+    private fun build(state: WalkState.Active = active()): Notification = builder.build("walk", state, scheme)
 
-    private fun content(state: WalkState.Active = active()): View = builder.content(state, palette).apply(context, FrameLayout(context))
+    private fun content(state: WalkState.Active = active()): View = builder.content(state, scheme).apply(context, FrameLayout(context))
 
     private fun View.text(id: Int) = findViewById<TextView>(id).text.toString()
 
@@ -74,7 +73,7 @@ class WalkNotificationTest {
     @Test
     fun cardShowsLiveStatusStepsAndThreeStats() {
         val view = content()
-        assertEquals("LIVE GPS", view.text(R.id.status))
+        assertEquals("Walking", view.text(R.id.status))
         assertEquals("3,040 steps", view.text(R.id.steps))
         assertEquals("2.34", view.text(R.id.distance))
         assertEquals("11:08", view.text(R.id.pace))
@@ -94,12 +93,19 @@ class WalkNotificationTest {
     fun pausedCardShowsAFrozenTimeAndResume() {
         val state = active(snapshot(paused = true))
         val view = content(state)
-        assertEquals("PAUSED", view.text(R.id.status))
+        assertEquals("Paused", view.text(R.id.status))
         assertEquals("31:15", view.text(R.id.timeStatic))
         assertEquals(View.VISIBLE, view.findViewById<View>(R.id.timeStatic).visibility)
         assertEquals(View.GONE, view.findViewById<View>(R.id.timer).visibility)
         assertEquals(listOf("Resume", "Stop"), build(state).actionTitles())
         assertEquals("3,040 steps \u00B7 Paused \u00B7 31:15", build(state).text())
+    }
+
+    @Test
+    fun anAutomaticPauseSaysSo() {
+        val state = active(snapshot(paused = true)).copy(autoPaused = true)
+        assertEquals("Auto-paused", content(state).text(R.id.status))
+        assertEquals("3,040 steps \u00B7 Auto-paused \u00B7 31:15", build(state).text())
     }
 
     @Test
@@ -119,7 +125,7 @@ class WalkNotificationTest {
 
     @Test
     fun placeholderMatchesTheWaitingNotification() {
-        val notification = builder.placeholder("walk", palette)
+        val notification = builder.placeholder("walk", scheme)
         assertEquals("Waiting for GPS", notification.title())
         assertEquals(listOf("Stop"), notification.actionTitles())
     }
@@ -159,7 +165,7 @@ class WalkNotificationTest {
         val notification = build()
         assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
         assertTrue(notification.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
-        assertEquals(palette.primary, notification.color)
+        assertEquals(scheme.primary.toArgb(), notification.color)
     }
 
     @Test

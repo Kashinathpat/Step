@@ -1,5 +1,6 @@
 package com.step.healthconnect
 
+import kotlinx.coroutines.yield
 import java.time.Instant
 
 class FakeHealthDataSource(
@@ -9,6 +10,8 @@ class FakeHealthDataSource(
     val stepsByHour = mutableMapOf<Long, Int>()
     val reads = mutableListOf<Pair<Instant, Instant>>()
     var failReads = false
+    var overlapped = false
+    private var reading = false
 
     override fun availability() = availability
 
@@ -17,6 +20,10 @@ class FakeHealthDataSource(
     override suspend fun readHourlySteps(from: Instant, to: Instant): List<HourSteps> {
         if (failReads) error("read failed")
         reads += from to to
+        if (reading) overlapped = true
+        reading = true
+        yield()
+        reading = false
         return stepsByHour.filterKeys { it >= from.toEpochMilli() && it < to.toEpochMilli() }
             .map { HourSteps(it.key, it.value) }
             .sortedBy { it.hourStart }

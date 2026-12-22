@@ -18,8 +18,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
@@ -28,6 +32,7 @@ import com.step.ui.components.charts.BarChartMath
 import com.step.ui.theme.LocalStepColors
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 object HourlyMath {
     val labeledHours = setOf(0, 6, 12, 18, 23)
@@ -70,7 +75,16 @@ fun HourlyBars(values: List<Int>, selected: Int?, onSelect: (Int) -> Unit, modif
         modifier
             .fillMaxWidth()
             .height(142.dp)
-            .semantics { contentDescription = "Hourly steps chart, ${Formatters.steps(values.sum())} steps in total" }
+            .semantics {
+                contentDescription = "Hourly steps chart, ${Formatters.steps(values.sum())} steps in total"
+                if (selected != null) stateDescription = HourlyMath.callout(selected, values[selected])
+                progressBarRangeInfo = ProgressBarRangeInfo((selected ?: 0).toFloat(), 0f..(count - 1).coerceAtLeast(0).toFloat(), (count - 2).coerceAtLeast(0))
+                setProgress { hour ->
+                    val target = hour.roundToInt().coerceIn(values.indices)
+                    if (target != selected) onSelect(target)
+                    target != selected
+                }
+            }
             .pointerInput(count) { detectTapGestures { pick(it.x, size.width) } }
             .pointerInput(count) {
                 detectHorizontalDragGestures(
