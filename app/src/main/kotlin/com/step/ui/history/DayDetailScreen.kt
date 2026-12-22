@@ -90,7 +90,7 @@ fun DayDetailContent(
                 }
             }
         }
-        item { HourlyCard(state.hourly, defaultHour = state.hourly.indices.maxByOrNull { state.hourly[it] }?.takeIf { state.hourly[it] > 0 }) }
-        item { SplitsCard(stats.splits) }
+        item { HourlyCard(state.hourly) }
+        if (stats.splits.any { it.complete }) item { SplitsCard(stats.splits) }
     }
 }

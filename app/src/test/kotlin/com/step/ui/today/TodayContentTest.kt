@@ -12,8 +12,8 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.domain.DayStats
+import com.step.domain.DayTotal
 import com.step.domain.Split
-import com.step.ui.components.charts.ChartGutter
 import com.step.ui.theme.StepTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -41,58 +41,106 @@ class TodayContentTest {
         ),
     )
 
+    private val today = LocalDate.of(2026, 3, 10)
+    private val week = (6L downTo 0L).map { DayTotal(today.minusDays(it), stats.copy(steps = if (it == 0L) 6_543 else 7_000 + it.toInt() * 400)) }
+    private val loaded = TodayState(stats, List(24) { if (it == 14) 1_234 else if (it == 19) 640 else 0 }, 8000, week, loaded = true)
+    private var openedDay: LocalDate? = null
+    private var walks = 0
+
     private fun show(
         state: TodayState,
         permission: Boolean = true,
         sensor: Boolean = true,
+        walking: Boolean = false,
         onGrant: () -> Unit = {},
     ) = rule.setContent {
-        StepTheme() {
+        StepTheme {
             TodayContent(
                 state = state,
-                date = LocalDate.of(2026, 3, 10),
-                nowHour = 14,
                 permissionGranted = permission,
                 sensorAvailable = sensor,
                 onGrantPermission = onGrant,
+                onOpenDay = { openedDay = it },
+                onStartWalk = if (walking) null else ({ walks++ }),
                 contentPadding = PaddingValues(),
             )
         }
     }
 
     @Test
-    fun showsLiveCountGoalAndStats() {
-        show(TodayState(stats, List(24) { if (it == 14) 500 else 0 }, 8000))
-        rule.onNodeWithContentDescription("6,543").assertIsDisplayed()
-        rule.onNodeWithText("of 8,000 daily steps").assertIsDisplayed()
-        rule.onNodeWithText("81.8%").assertIsDisplayed()
-        rule.onNodeWithText("Tuesday, Mar 10").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Distance 4.20 km").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Active calories 151 kcal").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Active time 50m").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Avg pace 11:54 /km").assertIsDisplayed()
+    fun showsTheCountGoalAndTiles() {
+        show(loaded)
+        rule.onNodeWithContentDescription("6,543 of 8,000 steps. 1,457 to go \u00B7 15 min").assertIsDisplayed()
+        rule.onNodeWithContentDescription("distance 4.20 km").assertIsDisplayed()
+        rule.onNodeWithContentDescription("calories 151").assertIsDisplayed()
+        rule.onNodeWithContentDescription("active 50m").assertIsDisplayed()
     }
 
     @Test
-    fun listsEachKilometerSplit() {
-        show(TodayState(stats, List(24) { 0 }, 8000))
+    fun theWeekShowsWhichDaysMetTheGoalAndOpensThem() {
+        show(loaded)
+        rule.onNodeWithText("4 of 7 at goal").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Today, 6,543 steps").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Wednesday, 9,400 steps, goal reached").performClick()
+        assertEquals(LocalDate.of(2026, 3, 4), openedDay)
+    }
+
+    @Test
+    fun listsEachKilometerSplitWithTheAverage() {
+        show(loaded)
         rule.onNodeWithText("Km 1").assertIsDisplayed()
-        rule.onNodeWithText("10:00").assertIsDisplayed()
         rule.onNodeWithText("09:00").assertIsDisplayed()
-        rule.onNodeWithText("Km 3").assertIsDisplayed()
         rule.onNodeWithText("0.20 km").assertIsDisplayed()
+        rule.onNodeWithText("9:35 /km average").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Fastest").assertIsDisplayed()
     }
 
     @Test
-    fun showsEmptyStateWithoutSplits() {
-        show(TodayState())
-        rule.onNodeWithText("Walk a full kilometer to see your split times.").assertIsDisplayed()
+    fun splitsStayHiddenBeforeTheFirstKilometer() {
+        show(loaded.copy(stats = stats.copy(splits = listOf(Split(1, 400.0, 240_000, false)))))
+        rule.onNodeWithText("Time per km").assertDoesNotExist()
     }
 
     @Test
-    fun hourlyReadoutDefaultsToCurrentHour() {
-        show(TodayState(stats, List(24) { if (it == 14) 1234 else 0 }, 8000))
-        rule.onNodeWithText("14:00 - 15:00 \u00B7 1,234 steps").assertIsDisplayed()
+    fun aNewDayStartsEmpty() {
+        show(TodayState(loaded = true))
+        rule.onNodeWithContentDescription("0 of 8,000 steps. Take your first step").assertIsDisplayed()
+        rule.onNodeWithText("No steps yet").assertIsDisplayed()
+    }
+
+    @Test
+    fun hourlyReadoutDefaultsToTheBusiestHour() {
+        show(loaded)
+        rule.onNodeWithText("14:00\u201315:00 \u00B7 1,234").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingAnHourBarSelectsThatHour() {
+        show(loaded)
+        rule.onNodeWithContentDescription("Hourly steps chart, 1,874 steps in total")
+            .performTouchInput { click(Offset(width * (19.5f / 24f), height * 0.6f)) }
+        rule.onNodeWithText("19:00\u201320:00 \u00B7 640").assertIsDisplayed()
+    }
+
+    @Test
+    fun draggingAcrossTheChartScrubsThroughHours() {
+        show(loaded.copy(hourly = List(24) { it * 10 }))
+        rule.onNodeWithContentDescription("Hourly steps chart, 2,760 steps in total")
+            .performTouchInput { swipe(Offset(width * (3.5f / 24f), height * 0.6f), Offset(width * (10.5f / 24f), height * 0.6f)) }
+        rule.onNodeWithText("10:00\u201311:00 \u00B7 100").assertIsDisplayed()
+    }
+
+    @Test
+    fun startWalkIsOfferedUnlessAWalkIsRunning() {
+        show(loaded)
+        rule.onNodeWithContentDescription("Start walk").performClick()
+        assertEquals(1, walks)
+    }
+
+    @Test
+    fun startWalkIsHiddenDuringAWalk() {
+        show(loaded, walking = true)
+        rule.onNodeWithContentDescription("Start walk").assertDoesNotExist()
     }
 
     @Test
@@ -108,76 +156,5 @@ class TodayContentTest {
     fun missingSensorIsExplained() {
         show(TodayState(), sensor = false)
         rule.onNodeWithText("This phone has no step counter sensor, so steps cannot be tracked.").assertIsDisplayed()
-    }
-
-    private fun stateWithSteps(steps: Int, goal: Int = 8000) = TodayState(stats.copy(steps = steps), List(24) { if (it == 18) 900 else 0 }, goal)
-
-    @Test
-    fun theHintIsAlwaysVisibleOnTheHero() {
-        show(TodayState(stats, List(24) { 0 }, 8000))
-        rule.onNodeWithText("1,457 left \u00B7 ~15 min walk").assertIsDisplayed()
-    }
-
-    @Test
-    fun goingOverTheGoalShowsLapAndTheOverflowPill() {
-        show(stateWithSteps(13_500, 10_000))
-        rule.onNodeWithText("Lap 2 \u00B7 135%").assertIsDisplayed()
-        rule.onNodeWithText("+3,500 over goal").assertIsDisplayed()
-    }
-
-    @Test
-    fun belowTheGoalThereIsNoOverflowPill() {
-        show(stateWithSteps(2_000, 10_000))
-        rule.onNodeWithText("20.0%").assertIsDisplayed()
-        rule.onNodeWithText("+0 over goal").assertDoesNotExist()
-    }
-
-    @Test
-    fun tilesShowTheirNumbersAndOpenNothing() {
-        show(TodayState(stats, List(24) { 0 }, 8000))
-        rule.onNodeWithContentDescription("Distance 4.20 km").performClick()
-        rule.waitForIdle()
-        rule.onNodeWithContentDescription("Distance 4.20 km").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Close insight").assertDoesNotExist()
-        rule.onNodeWithText("Stride calibration x1.00").assertDoesNotExist()
-    }
-
-    @Test
-    fun theHourlyCardHasNoScrubLabel() {
-        show(TodayState(stats, List(24) { 0 }, 8000))
-        rule.onNodeWithText("Scrub").assertDoesNotExist()
-    }
-
-    @Test
-    fun tappingAnHourBarSelectsThatHour() {
-        val hourly = List(24) { if (it == 19) 640 else 0 }
-        show(TodayState(stats, hourly, 8000))
-        rule.onNodeWithContentDescription("Hourly steps chart, 640 steps in total")
-            .performTouchInput { click(Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (19.5f / 24f)), height * 0.6f)) }
-        rule.onNodeWithText("19:00 - 20:00 \u00B7 640 steps").assertIsDisplayed()
-    }
-
-    @Test
-    fun draggingAcrossTheChartScrubsThroughHours() {
-        val hourly = List(24) { it * 10 }
-        show(TodayState(stats, hourly, 8000))
-        rule.onNodeWithContentDescription("Hourly steps chart, 2,760 steps in total")
-            .performTouchInput { swipe(Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (3.5f / 24f)), height * 0.6f), Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (10.5f / 24f)), height * 0.6f)) }
-        rule.onNodeWithText("10:00 - 11:00 \u00B7 100 steps").assertIsDisplayed()
-    }
-
-    @Test
-    fun theFastestSplitGetsABoltAndATrendLineAppears() {
-        show(TodayState(stats, List(24) { 0 }, 8000))
-        rule.onNodeWithContentDescription("Fastest").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Split time trend").assertIsDisplayed()
-    }
-
-    @Test
-    fun tappingASplitRowKeepsTheListIntact() {
-        show(TodayState(stats, List(24) { 0 }, 8000))
-        rule.onNodeWithText("Km 1").performClick()
-        rule.onNodeWithText("Km 3").assertIsDisplayed()
-        rule.onNodeWithText("0.20 km").assertIsDisplayed()
     }
 }

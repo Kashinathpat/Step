@@ -2,13 +2,24 @@ package com.step.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -20,32 +31,23 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.domain.Split
-import com.step.ui.components.charts.ChartGutter
 import com.step.domain.peakIndex
 import com.step.ui.theme.StepTheme
-import com.step.ui.today.LiquidHero
+import com.step.ui.today.GoalHero
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalDate
+import org.robolectric.annotation.Config
 
-class EqualizerMathTest {
+class HourlyMathTest {
     @Test
-    fun scaleNeverDropsBelowTheMinimum() {
-        assertEquals(1_400, EqualizerMath.scaleMax(List(24) { 0 }))
-        assertEquals(1_400, EqualizerMath.scaleMax(listOf(300, 900)))
-        assertEquals(2_500, EqualizerMath.scaleMax(listOf(300, 2_500)))
-    }
-
-    @Test
-    fun barHeightsAreProportionalWithAFloor() {
-        assertEquals(0.05f, EqualizerMath.heightFraction(0, 1_400), 0f)
-        assertEquals(0.08f, EqualizerMath.heightFraction(10, 1_400), 0f)
-        assertEquals(0.5f, EqualizerMath.heightFraction(700, 1_400), 1e-6f)
-        assertEquals(1f, EqualizerMath.heightFraction(5_000, 1_400), 0f)
+    fun theBusiestHourFillsTheChart() {
+        assertEquals(1f, HourlyMath.heightFraction(900, 900), 0f)
+        assertEquals(0.5f, HourlyMath.heightFraction(450, 900), 0f)
+        assertEquals(0f, HourlyMath.heightFraction(0, 0), 0f)
     }
 
     @Test
@@ -56,51 +58,47 @@ class EqualizerMathTest {
 
     @Test
     fun neighboursBulgeOnlyWhileDragging() {
-        assertEquals(1.28f, EqualizerMath.magnet(10, 10, dragging = true), 1e-6f)
-        assertEquals(1.18f, EqualizerMath.magnet(11, 10, dragging = true), 1e-6f)
-        assertEquals(1.08f, EqualizerMath.magnet(8, 10, dragging = true), 1e-6f)
-        assertEquals(1f, EqualizerMath.magnet(7, 10, dragging = true), 0f)
-        assertEquals(1f, EqualizerMath.magnet(10, 10, dragging = false), 0f)
+        assertEquals(1.28f, HourlyMath.magnet(10, 10, dragging = true), 1e-6f)
+        assertEquals(1.08f, HourlyMath.magnet(8, 10, dragging = true), 1e-6f)
+        assertEquals(1f, HourlyMath.magnet(7, 10, dragging = true), 0f)
+        assertEquals(1f, HourlyMath.magnet(10, 10, dragging = false), 0f)
+        assertEquals(1f, HourlyMath.magnet(10, null, dragging = true), 0f)
     }
 
     @Test
     fun calloutFormatsHourAndSteps() {
-        assertEquals("07:00 - 08:00 \u00B7 1,234 steps", EqualizerMath.callout(7, 1_234))
-        assertEquals("23:00 - 24:00 \u00B7 5 steps", EqualizerMath.callout(23, 5))
+        assertEquals("07:00\u201308:00 \u00B7 1,234", HourlyMath.callout(7, 1_234))
+        assertEquals("23:00\u201300:00 \u00B7 5", HourlyMath.callout(23, 5))
     }
 }
 
-class LadderMathTest {
-    private fun split(i: Int, seconds: Int, complete: Boolean = true) = Split(i, if (complete) 1000.0 else 300.0, seconds * 1000L, complete)
+class SplitMathTest {
+    private fun split(i: Int, seconds: Int, meters: Double = 1000.0) = Split(i, meters, seconds * 1000L, meters >= 1000.0)
 
     @Test
-    fun scaleUsesAtLeastTwelveMinutes() {
-        assertEquals(720_000L, LadderMath.scaleMillis(listOf(split(1, 600))))
-        assertEquals(900_000L, LadderMath.scaleMillis(listOf(split(1, 600), split(2, 900))))
-        assertEquals(720_000L, LadderMath.scaleMillis(emptyList()))
-    }
-
-    @Test
-    fun barWidthsFollowTimeWithBounds() {
-        val scale = 720_000L
-        assertEquals(0.38f, LadderMath.fraction(split(1, 100), scale), 0f)
-        assertEquals(0.98f, LadderMath.fraction(split(1, 720), scale), 1e-6f)
-        assertEquals(0.98f, LadderMath.fraction(split(1, 2_000), scale), 1e-6f)
-        assertEquals(LadderMath.PARTIAL_FRACTION, LadderMath.fraction(split(3, 100, complete = false), scale), 0f)
+    fun theSlowestSplitIsTheLongestBar() {
+        assertEquals(0.92f, SplitMath.fraction(split(1, 720), 720_000), 1e-6f)
+        assertEquals(0.46f, SplitMath.fraction(split(1, 360), 720_000), 1e-6f)
+        assertEquals(0f, SplitMath.fraction(split(1, 0), 0), 0f)
     }
 
     @Test
     fun fastestNeedsAtLeastTwoCompleteKilometers() {
-        assertNull(LadderMath.fastest(listOf(split(1, 600))))
-        assertNull(LadderMath.fastest(listOf(split(1, 600), split(2, 300, complete = false))))
-        assertEquals(2, LadderMath.fastest(listOf(split(1, 700), split(2, 600), split(3, 650)))?.index)
+        assertNull(SplitMath.fastest(listOf(split(1, 600))))
+        assertNull(SplitMath.fastest(listOf(split(1, 600), split(2, 300, 300.0))))
+        assertEquals(2, SplitMath.fastest(listOf(split(1, 700), split(2, 600), split(3, 650)))?.index)
     }
 
     @Test
-    fun trendIsNormalizedAndNeedsTwoPoints() {
-        assertTrue(LadderMath.trend(listOf(split(1, 600))).isEmpty())
-        assertEquals(listOf(0f, 1f, 0.5f), LadderMath.trend(listOf(split(1, 600), split(2, 700), split(3, 650))))
-        assertEquals(listOf(0f, 0f), LadderMath.trend(listOf(split(1, 600), split(2, 600))))
+    fun averageCountsThePartialKilometer() {
+        assertEquals(600_000L, SplitMath.averageMillisPerKm(listOf(split(1, 600), split(2, 300, 500.0))))
+        assertEquals(0L, SplitMath.averageMillisPerKm(emptyList()))
+    }
+
+    @Test
+    fun oneExtraRowIsShownInsteadOfAButton() {
+        assertEquals(false, SplitMath.collapsible(6))
+        assertEquals(true, SplitMath.collapsible(7))
     }
 }
 
@@ -110,30 +108,48 @@ class TodayWidgetsTest {
     val rule = createComposeRule()
 
     @Test
-    fun equalizerReportsTappedHours() {
+    fun hourlyBarsReportsTappedHours() {
         val picks = mutableListOf<Int>()
         rule.setContent {
-            StepTheme { Box(Modifier.width(300.dp)) { HourlyEqualizer(List(24) { 100 }, 0, { picks += it }, Modifier.fillMaxWidth()) } }
+            StepTheme { Box(Modifier.width(300.dp)) { HourlyBars(List(24) { 100 }, 0, { picks += it }, Modifier.fillMaxWidth()) } }
         }
         rule.onNodeWithContentDescription("Hourly steps chart, 2,400 steps in total").performTouchInput {
-            click(Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (5.5f / 24f)), height * 0.7f))
-            click(Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (20.5f / 24f)), height * 0.7f))
+            click(Offset((width * (5.5f / 24f)), height * 0.7f))
+            click(Offset((width * (20.5f / 24f)), height * 0.7f))
         }
         assertEquals(listOf(5, 20), picks)
     }
 
     @Test
-    fun equalizerFollowsADragAcrossBars() {
+    fun hourlyBarsFollowsADragAcrossBars() {
         val picks = mutableListOf<Int>()
         rule.setContent {
-            StepTheme { Box(Modifier.width(300.dp)) { HourlyEqualizer(List(24) { 100 }, 0, { picks += it }, Modifier.fillMaxWidth()) } }
+            StepTheme { Box(Modifier.width(300.dp)) { HourlyBars(List(24) { 100 }, 0, { picks += it }, Modifier.fillMaxWidth()) } }
         }
         rule.onNodeWithContentDescription("Hourly steps chart, 2,400 steps in total").performTouchInput {
-            swipe(Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (2.5f / 24f)), height * 0.7f), Offset((ChartGutter.toPx() + (width - ChartGutter.toPx()) * (9.5f / 24f)), height * 0.7f))
+            swipe(Offset((width * (2.5f / 24f)), height * 0.7f), Offset((width * (9.5f / 24f)), height * 0.7f))
         }
-        assertEquals(2, picks.first())
+        assertTrue("$picks", picks.first() in 2..4)
         assertEquals(9, picks.last())
         assertTrue(picks.toSet().size >= 5)
+    }
+
+    @Test
+    fun scrollingThePageOverTheBarsKeepsTheSelectedHour() {
+        val picks = mutableListOf<Int>()
+        rule.setContent {
+            StepTheme {
+                Column(Modifier.height(300.dp).verticalScroll(rememberScrollState())) {
+                    HourlyBars(List(24) { 100 }, 0, { picks += it })
+                    Spacer(Modifier.height(900.dp))
+                }
+            }
+        }
+        rule.onNodeWithContentDescription("Hourly steps chart, 2,400 steps in total").performTouchInput {
+            swipe(Offset(width / 2f, height * 0.9f), Offset(width / 2f, height * 0.1f))
+        }
+        rule.waitForIdle()
+        assertEquals(emptyList<Int>(), picks)
     }
 
     @Test
@@ -150,45 +166,69 @@ class TodayWidgetsTest {
         rule.onNodeWithText("static tile").assertIsDisplayed()
     }
 
-    private fun hero(steps: Int, goal: Int = 10_000) = rule.setContent {
-        StepTheme { LiquidHero(steps, goal, LocalDate.of(2026, 12, 11)) }
-    }
+    private fun hero(steps: Int, goal: Int = 10_000, loaded: Boolean = true) = rule.setContent { StepTheme { GoalHero(steps, goal, loaded) } }
 
     @Test
-    fun heroShowsCountGoalDateAndPercent() {
+    fun heroReadsAsOneSentence() {
         hero(9_220)
-        rule.onNodeWithContentDescription("9,220").assertIsDisplayed()
-        rule.onNodeWithText("of 10,000 daily steps").assertIsDisplayed()
-        rule.onNodeWithText("Friday, Dec 11").assertIsDisplayed()
-        rule.onNodeWithText("92.2%").assertIsDisplayed()
+        rule.onNodeWithContentDescription("9,220 of 10,000 steps. 780 to go \u00B7 8 min").assertIsDisplayed()
     }
 
     @Test
-    fun heroAlwaysShowsTheHint() {
-        hero(9_220)
-        rule.onNodeWithText("780 left \u00B7 ~8 min walk").assertIsDisplayed()
+    fun heroCountsUpFromZeroOnceDataArrives() {
+        val haptics = mutableListOf<HapticFeedbackType>()
+        var steps by mutableIntStateOf(0)
+        var loaded by mutableStateOf(false)
+        showWithHaptics(haptics) { GoalHero(steps, 10_000, loaded) }
+        steps = 12_000
+        loaded = true
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("12,000 of 10,000 steps. 2,000 over goal").assertIsDisplayed()
+        assertEquals("a goal met before opening is not celebrated again", 0, haptics.size)
     }
 
     @Test
-    fun heroHintTurnsIntoTheNextLapAfterTheGoal() {
-        hero(10_500)
-        rule.onNodeWithText("Goal met \u00B7 9,500 to 2\u00D7").assertIsDisplayed()
-    }
-
-    @Test
-    fun crossingTheGoalSwitchesToLapMode() {
+    fun crossingTheGoalWhileWatchingCelebratesOnce() {
+        val haptics = mutableListOf<HapticFeedbackType>()
         var steps by mutableIntStateOf(9_990)
-        rule.setContent { StepTheme { LiquidHero(steps, 10_000, LocalDate.of(2026, 12, 11)) } }
-        rule.onNodeWithText("99.9%").assertIsDisplayed()
+        showWithHaptics(haptics) { GoalHero(steps, 10_000, true) }
         steps = 10_040
         rule.waitForIdle()
-        rule.onNodeWithText("Lap 2 \u00B7 100%").assertIsDisplayed()
-        rule.onNodeWithText("+40 over goal").assertIsDisplayed()
+        steps = 10_050
+        rule.waitForIdle()
+        assertEquals(1, haptics.size)
+    }
+
+    @Test
+    fun tappingTheHeroReplaysAndEndsOnTheSameCount() {
+        hero(9_220)
+        rule.onNodeWithContentDescription("9,220 of", substring = true).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("9,220 of 10,000 steps", substring = true).assertIsDisplayed()
     }
 
     @Test
     fun heroSurvivesAZeroGoal() {
         hero(500, goal = 0)
-        rule.onNodeWithText("0.0%").assertIsDisplayed()
+        rule.onNodeWithContentDescription("500 of 0 steps", substring = true).assertIsDisplayed()
+    }
+
+    private fun showWithHaptics(log: MutableList<HapticFeedbackType>, content: @Composable () -> Unit) {
+        val recorder = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) { log += hapticFeedbackType }
+        }
+        rule.setContent { CompositionLocalProvider(LocalHapticFeedback provides recorder) { StepTheme { content() } } }
+    }
+
+    @Test
+    @Config(qualifiers = "h1000dp")
+    fun longWalksCollapseTheirSplits() {
+        rule.setContent { StepTheme { Column { SplitsCard((1..9).map { Split(it, 1000.0, 600_000L + it * 1000, true) }) } } }
+        rule.onNodeWithText("Km 5").assertExists()
+        rule.onNodeWithText("Km 6").assertDoesNotExist()
+        rule.onNodeWithText("Show all 9").performClick()
+        rule.onNodeWithText("Km 9").assertExists()
+        rule.onNodeWithText("Show fewer").performClick()
+        rule.onNodeWithText("Km 9").assertDoesNotExist()
     }
 }

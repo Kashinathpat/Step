@@ -52,14 +52,17 @@ import com.step.ui.components.rememberTick
 private val BannerClearance = 72.dp
 
 @Composable
-fun StepTopBar(title: String, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun StepTopBar(title: String, onSettings: () -> Unit, modifier: Modifier = Modifier, subtitle: String? = null) {
     val tick = rememberTick()
     Row(
         modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.displaySmall)
+        Column {
+            Text(title, style = MaterialTheme.typography.displaySmall)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Surface(
             onClick = { tick(); onSettings() },
             shape = CircleShape,
@@ -162,6 +165,7 @@ fun StepShell(
     walkBanner: String?,
     onBannerClick: () -> Unit,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -170,7 +174,7 @@ fun StepShell(
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                if (title != null) StepTopBar(title, onOpenSettings)
+                if (title != null) StepTopBar(title, onOpenSettings, subtitle = subtitle)
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     content(PaddingValues(top = 4.dp, bottom = if (walkBanner != null) BannerClearance else 20.dp))
                 }

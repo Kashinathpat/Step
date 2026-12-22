@@ -85,4 +85,17 @@ class TodayViewModelTest {
         profiles.save(Profile(dailyGoal = 12_000))
         assertEquals(12_000, awaitState { it.goal == 12_000 }.goal)
     }
+
+    @Test
+    fun theWeekEndsTodayAndIsMarkedLoaded() = runTest {
+        assertEquals(false, TodayState().loaded)
+        val yesterday = noon - 86_400_000
+        steps.record(DeltaResult(CounterReading(1, 1, noon, 0), listOf(MinuteAllocation(yesterday, 900, 60_000), MinuteAllocation(noon - 60_000, 250, 60_000))))
+        val state = awaitState { it.loaded && it.stats.steps == 250 }
+        assertEquals(7, state.week.size)
+        assertEquals(LocalDate.of(2026, 3, 10), state.week.last().date)
+        assertEquals(LocalDate.of(2026, 3, 4), state.week.first().date)
+        assertEquals(900, state.week[5].stats.steps)
+        assertEquals(state.stats, state.week.last().stats)
+    }
 }

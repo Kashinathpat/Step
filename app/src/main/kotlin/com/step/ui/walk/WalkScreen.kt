@@ -217,7 +217,7 @@ private fun LazyListScope.cockpit(
         }
     }
     if (snapshot.speedProfile.size >= 2) item { SpeedCard(snapshot.speedProfile) }
-    item { SplitsCard(snapshot.splits) }
+    if (snapshot.splits.isNotEmpty()) item { SplitsCard(snapshot.splits) }
     item {
         Row(
             Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
@@ -311,7 +311,7 @@ fun SpeedCard(profile: List<SpeedPoint>) {
     var selected by rememberSaveable { mutableIntStateOf(-1) }
     val pick = if (selected in profile.indices) selected else profile.lastIndex
     val point = profile.getOrNull(pick)
-    SectionCard("Speed", subtitle = "km/h by kilometer") {
+    SectionCard("Speed", caption = "km/h by kilometer") {
         Text(
             if (point == null) "" else "%s km · %.1f km/h".format(Formatters.kilometers(point.distanceMeters), point.speedKmh),
             style = MaterialTheme.typography.labelLarge,

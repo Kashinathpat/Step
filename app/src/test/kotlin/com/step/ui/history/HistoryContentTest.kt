@@ -276,7 +276,7 @@ class DayDetailContentTest {
         rule.onNodeWithContentDescription("Distance 6.00 km").assertIsDisplayed()
         rule.onNodeWithContentDescription("Calories 200 kcal").assertIsDisplayed()
         rule.onNodeWithContentDescription("Active time 1h 06m").assertIsDisplayed()
-        rule.onNodeWithText("09:00 - 10:00 \u00B7 700 steps").assertIsDisplayed()
+        rule.onNodeWithText("09:00\u201310:00 \u00B7 700").assertIsDisplayed()
         rule.onNodeWithText("Km 1").assertIsDisplayed()
     }
 

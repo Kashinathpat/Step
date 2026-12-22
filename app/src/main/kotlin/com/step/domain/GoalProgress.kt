@@ -7,21 +7,7 @@ import kotlin.math.max
 data class GoalProgress(val steps: Int, val goal: Int) {
     val ratio: Double get() = if (goal <= 0) 0.0 else steps.toDouble() / goal
     val reached: Boolean get() = goal > 0 && steps >= goal
-    val lap: Int get() = floor(ratio).toInt() + 1
-    val baseLevel: Float get() = ratio.coerceAtMost(1.0).toFloat()
-    val overflowLevel: Float
-        get() = when {
-            ratio <= 1.0 -> 0f
-            ratio % 1.0 == 0.0 -> 1f
-            else -> (ratio % 1.0).toFloat()
-        }
     val stepsOver: Int get() = if (reached) steps - goal else 0
-    val stepsToNextLap: Int get() = lap * goal - steps
-
-    fun badge(locale: Locale = Locale.getDefault()): String {
-        val percent = ratio * 100
-        return if (reached) "Lap $lap · ${Math.round(percent)}%" else String.format(locale, "%.1f%%", percent)
-    }
 
     fun dayBadge(): String = when {
         !reached -> "${(ratio * 100).toInt()}% of goal"
@@ -29,12 +15,15 @@ data class GoalProgress(val steps: Int, val goal: Int) {
         else -> "Goal Met"
     }
 
-    fun overGoalText(locale: Locale = Locale.getDefault()): String = "+${Formatters.steps(stepsOver, locale)} over goal"
-
-    fun hint(locale: Locale = Locale.getDefault()): String {
-        if (reached) return "Goal met · ${Formatters.steps(stepsToNextLap, locale)} to $lap×"
-        val remaining = goal - steps
-        return "${Formatters.steps(remaining, locale)} left · ~${max(1, Math.round(remaining / WALKING_STEPS_PER_MINUTE))} min walk"
+    fun summary(locale: Locale = Locale.getDefault()): String {
+        val remaining = (goal - steps).coerceAtLeast(0)
+        return when {
+            steps < 1 -> "Take your first step"
+            !reached -> "${Formatters.steps(remaining, locale)} to go \u00B7 ${max(1, Math.round(remaining / WALKING_STEPS_PER_MINUTE))} min"
+            stepsOver == 0 -> "Goal reached"
+            ratio >= 2 -> String.format(locale, "%.1f\u00D7 your goal", floor(ratio * 10) / 10)
+            else -> "${Formatters.steps(stepsOver, locale)} over goal"
+        }
     }
 
     private companion object {

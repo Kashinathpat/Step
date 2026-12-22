@@ -75,6 +75,5 @@ class StepPaletteTest {
         assertNotEquals(olive.accentMid, StepPalettes.extras(Accent.CLAY, false).accentMid)
         assertNotEquals(olive.waveBase1, StepPalettes.extras(Accent.OLIVE, true).waveBase1)
         assertEquals(StepPalettes.scheme(Accent.OLIVE, false).primary.copy(alpha = 0.12f), olive.primarySoft)
-        assertEquals(0.86f, olive.glass.alpha, 0.01f)
     }
 }

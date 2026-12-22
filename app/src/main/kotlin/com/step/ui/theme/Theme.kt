@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.step.domain.Accent
 import com.step.domain.Appearance
@@ -26,6 +27,11 @@ val StepShapes = Shapes(
     large = RoundedCornerShape(28.dp),
     extraLarge = RoundedCornerShape(44.dp),
 )
+
+fun groupedShape(topStart: Boolean = false, topEnd: Boolean = false, bottomEnd: Boolean = false, bottomStart: Boolean = false): Shape {
+    fun corner(outer: Boolean) = if (outer) 28.dp else 6.dp
+    return RoundedCornerShape(corner(topStart), corner(topEnd), corner(bottomEnd), corner(bottomStart))
+}
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

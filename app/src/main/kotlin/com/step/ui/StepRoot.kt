@@ -15,7 +15,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -26,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -65,6 +65,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun StepRoot(
@@ -129,13 +130,13 @@ private fun MainShell(
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Today) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
-    var detailOpen by rememberSaveable { mutableStateOf(false) }
+    var openDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var walkSheet by rememberSaveable { mutableStateOf<Long?>(null) }
     LaunchedEffect(openTodayRequest) {
         if (openTodayRequest) {
             tab = Tab.Today
             settingsOpen = false
-            detailOpen = false
+            openDay = null
             walkSheet = null
             onOpenTodayHandled()
         }
@@ -144,22 +145,32 @@ private fun MainShell(
     walkSheet?.let { lastSheet = it }
     val walk by container.walkRecorder.state.collectAsStateWithLifecycle()
     val banner = (walk as? WalkState.Active)?.takeIf { tab != Tab.Walk }?.let { walkBannerText(it) }
+    val now by produceMinuteClock()
+    val today = now.toLocalDate()
+    val locale = LocalConfiguration.current.locales[0]
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
         StepShell(
             tab = tab,
-            onTabChange = { tab = it },
-            title = if (detailOpen) null else tab.label,
+            onTabChange = { tab = it; openDay = null },
+            title = if (openDay != null) null else tab.label,
+            subtitle = if (tab == Tab.Today) today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", locale)) else null,
             onOpenSettings = { settingsOpen = true },
             walkBanner = banner,
-            onBannerClick = { tab = Tab.Walk },
+            onBannerClick = { tab = Tab.Walk; openDay = null },
             snackbar = snackbar,
         ) { padding ->
-            when (tab) {
-                Tab.Today -> TodayRoute(container, permissionGranted, onRequestPermission, padding)
-                Tab.History -> HistoryRoute(container, padding) { detailOpen = it }
-                Tab.Walk -> WalkRoute(container, padding, { walkSheet = it }) { scope.launch { snackbar.showSnackbar("Too short to save") } }
+            val day = openDay?.let(LocalDate::ofEpochDay)
+            when {
+                day != null -> DayRoute(container, day, padding) { openDay = null }
+                tab == Tab.Today -> TodayRoute(
+                    container, permissionGranted, onRequestPermission, padding,
+                    onOpenDay = { openDay = it.toEpochDay() },
+                    onStartWalk = if (walk is WalkState.Active) null else ({ tab = Tab.Walk }),
+                )
+                tab == Tab.History -> HistoryRoute(container, padding) { openDay = it.toEpochDay() }
+                else -> WalkRoute(container, padding, { walkSheet = it }) { scope.launch { snackbar.showSnackbar("Too short to save") } }
             }
         }
         SettingsSheet(settingsOpen, { settingsOpen = false }) { padding -> SettingsRoute(container, padding) }
@@ -180,57 +191,50 @@ private fun TodayRoute(
     permissionGranted: Boolean,
     onRequestPermission: () -> Unit,
     padding: PaddingValues,
+    onOpenDay: (LocalDate) -> Unit,
+    onStartWalk: (() -> Unit)?,
 ) {
     val viewModel = viewModel<TodayViewModel>(factory = viewModelFactory {
         initializer { TodayViewModel(container.steps, container.profiles) }
     })
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val now by produceMinuteClock()
     TodayContent(
         state = state,
-        date = now.toLocalDate(),
-        nowHour = now.hour,
         permissionGranted = permissionGranted,
         sensorAvailable = container.sensor.available,
         onGrantPermission = onRequestPermission,
+        onOpenDay = onOpenDay,
+        onStartWalk = onStartWalk,
         contentPadding = padding,
         modifier = Modifier.fillMaxSize(),
     )
 }
 
 @Composable
-private fun DetailReporter(open: Boolean, onChange: (Boolean) -> Unit) {
-    LaunchedEffect(open) { onChange(open) }
-    DisposableEffect(Unit) { onDispose { onChange(false) } }
+private fun HistoryRoute(container: AppContainer, padding: PaddingValues, onOpenDay: (LocalDate) -> Unit) {
+    val viewModel = viewModel<HistoryViewModel>(factory = viewModelFactory {
+        initializer { HistoryViewModel(container.steps, container.profiles) }
+    })
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    HistoryContent(
+        state = state,
+        onPeriodChange = viewModel::setPeriod,
+        onPrevious = viewModel::previous,
+        onNext = viewModel::next,
+        onOpenDay = onOpenDay,
+        contentPadding = padding,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 @Composable
-private fun HistoryRoute(container: AppContainer, padding: PaddingValues, onDetailChange: (Boolean) -> Unit) {
-    var openDay by rememberSaveable { mutableStateOf<Long?>(null) }
-    val day = openDay?.let(LocalDate::ofEpochDay)
-    DetailReporter(day != null, onDetailChange)
-    if (day == null) {
-        val viewModel = viewModel<HistoryViewModel>(factory = viewModelFactory {
-            initializer { HistoryViewModel(container.steps, container.profiles) }
-        })
-        val state by viewModel.state.collectAsStateWithLifecycle()
-        HistoryContent(
-            state = state,
-            onPeriodChange = viewModel::setPeriod,
-            onPrevious = viewModel::previous,
-            onNext = viewModel::next,
-            onOpenDay = { openDay = it.toEpochDay() },
-            contentPadding = padding,
-            modifier = Modifier.fillMaxSize(),
-        )
-    } else {
-        BackHandler { openDay = null }
-        val viewModel = viewModel<DayDetailViewModel>(key = day.toString(), factory = viewModelFactory {
-            initializer { DayDetailViewModel(day, container.steps, container.profiles) }
-        })
-        val state by viewModel.state.collectAsStateWithLifecycle()
-        DayDetailContent(day, state, onBack = { openDay = null }, contentPadding = padding, modifier = Modifier.fillMaxSize())
-    }
+private fun DayRoute(container: AppContainer, day: LocalDate, padding: PaddingValues, onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val viewModel = viewModel<DayDetailViewModel>(key = day.toString(), factory = viewModelFactory {
+        initializer { DayDetailViewModel(day, container.steps, container.profiles) }
+    })
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    DayDetailContent(day, state, onBack = onBack, contentPadding = padding, modifier = Modifier.fillMaxSize())
 }
 
 @Composable

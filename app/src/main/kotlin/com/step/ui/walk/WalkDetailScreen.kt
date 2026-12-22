@@ -90,7 +90,7 @@ fun ColumnScope.WalkDetailSheet(
                     DayTile("Steps", Formatters.steps(session.steps), "", Modifier.weight(1f))
                 }
             }
-            SplitsCard(state.splits)
+            if (state.splits.isNotEmpty()) SplitsCard(state.splits)
             if (state.speed.size >= 2) SpeedCard(state.speed)
             StrideNote(session.distanceMeters, session.steps, session.calibratedTo)
         }

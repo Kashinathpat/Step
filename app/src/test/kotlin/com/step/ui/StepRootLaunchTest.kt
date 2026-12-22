@@ -2,8 +2,11 @@ package com.step.ui
 
 import android.app.Application
 import android.content.Intent
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -49,16 +52,14 @@ class StepRootLaunchTest {
     @Test
     fun startsOnTheTodayTab() {
         rule.setContent { StepTheme { StepRoot(app.container, true, {}, {}) } }
-        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("of 8,000 daily steps") > 0 }
-        rule.onNodeWithText("of 8,000 daily steps").assertIsDisplayed()
+        waitForToday()
     }
 
     @Test
     fun anOpenTodayRequestIsConsumedAndLeavesTheTodayTab() {
         var handled = 0
         rule.setContent { StepTheme { StepRoot(app.container, true, {}, {}, openTodayRequest = true, onOpenTodayHandled = { handled++ }) } }
-        rule.waitUntil(5_000) { rule.onAllNodesWithTextCount("of 8,000 daily steps") > 0 }
-        rule.onNodeWithText("of 8,000 daily steps").assertIsDisplayed()
+        waitForToday()
         assertEquals(1, handled)
     }
 
@@ -68,7 +69,27 @@ class StepRootLaunchTest {
         assertEquals(MainActivity.ACTION_OPEN_TODAY, intent.action)
         assertEquals(MainActivity::class.java.name, intent.component?.className)
     }
-}
 
-private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTextCount(text: String): Int =
-    onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().size
+    @Test
+    fun tappingADayOpensItAndBackReturnsToToday() {
+        rule.setContent { StepTheme { StepRoot(app.container, true, {}, {}) } }
+        waitForToday()
+        rule.waitUntil(5_000) { rule.onAllNodes(hasText("Last 7 days")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithContentDescription("Today, 0 steps").performClick()
+        rule.onNodeWithText("Last 7 days").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Back").performClick()
+        waitForToday()
+    }
+
+    @Test
+    fun startWalkOnTodayGoesToTheWalkTab() {
+        rule.setContent { StepTheme { StepRoot(app.container, true, {}, {}) } }
+        waitForToday()
+        rule.onNodeWithContentDescription("Start walk").performClick()
+        rule.onNodeWithText("Track a walk with GPS").assertExists()
+    }
+
+    private fun waitForToday() = rule.waitUntil(5_000) {
+        rule.onAllNodes(hasContentDescription("of 8,000 steps", substring = true)).fetchSemanticsNodes().isNotEmpty()
+    }
+}

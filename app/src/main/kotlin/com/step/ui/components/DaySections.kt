@@ -17,25 +17,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.step.domain.peakIndex
 import com.step.ui.theme.card
 
 @Composable
-fun HourlyCard(hourly: List<Int>, defaultHour: Int?) {
+fun HourlyCard(hourly: List<Int>) {
     var selected by rememberSaveable { mutableIntStateOf(-1) }
-    val pick = (if (selected >= 0) selected else defaultHour ?: hourly.peakIndex() ?: 0).coerceIn(0, hourly.lastIndex)
-    SectionCard(title = "Steps by hour") {
-        Text(
-            EqualizerMath.callout(pick, hourly.getOrElse(pick) { 0 }),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        HourlyEqualizer(hourly, pick, onSelect = { selected = it }, modifier = Modifier.fillMaxWidth())
+    val peak = hourly.peakIndex()
+    val pick = if (peak == null) null else selected.takeIf { it in hourly.indices } ?: peak
+    SectionCard(
+        "Steps by hour",
+        caption = if (pick == null) "No steps yet" else HourlyMath.callout(pick, hourly[pick]),
+        captionColor = MaterialTheme.colorScheme.primary,
+    ) {
+        HourlyBars(hourly, pick, onSelect = { selected = it })
     }
 }
 
@@ -46,25 +45,22 @@ fun CardSurface(modifier: Modifier = Modifier, content: @Composable ColumnScope.
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.card,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }
 
 @Composable
 fun SectionCard(
     title: String,
-    subtitle: String? = null,
+    caption: String? = null,
+    captionColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     CardSurface {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                if (subtitle != null) {
-                    Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (caption != null) Text(caption, style = MaterialTheme.typography.labelMedium, color = captionColor)
             trailing?.invoke()
         }
         content()
