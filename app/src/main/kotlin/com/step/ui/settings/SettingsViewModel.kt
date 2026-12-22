@@ -2,6 +2,7 @@ package com.step.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.step.data.CalibrationBackup
 import com.step.data.ProfileRepository
 import com.step.domain.Appearance
 import com.step.domain.CalibrationInfo
@@ -10,6 +11,7 @@ import com.step.domain.WidgetOptions
 import com.step.walk.StrideCalibrationUpdater
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -55,7 +57,17 @@ class SettingsViewModel(
         viewModelScope.launch { profiles.save(profile) }
     }
 
-    fun resetCalibration() {
-        viewModelScope.launch { profiles.resetCalibration(System.currentTimeMillis()) }
+    val finishedSetup: StateFlow<Set<GuidanceAction>> = profiles.finishedSetup
+        .map { saved -> GuidanceAction.entries.filter { it.name in saved }.toSet() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    fun setSetupFinished(action: GuidanceAction, finished: Boolean) {
+        viewModelScope.launch { profiles.setSetupFinished(action.name, finished) }
+    }
+
+    suspend fun resetCalibration(): CalibrationBackup = profiles.resetCalibration(System.currentTimeMillis())
+
+    fun restoreCalibration(backup: CalibrationBackup) {
+        viewModelScope.launch { profiles.restoreCalibration(backup) }
     }
 }

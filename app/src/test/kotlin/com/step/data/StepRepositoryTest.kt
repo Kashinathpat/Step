@@ -1,5 +1,7 @@
 package com.step.data
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableSharedFlow
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.domain.CounterReading
@@ -14,18 +16,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class StepRepositoryTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val zone = ZoneId.of("Asia/Kolkata")
     private val day = LocalDate.of(2026, 3, 10)
     private lateinit var db: StepDatabase
@@ -41,7 +38,7 @@ class StepRepositoryTest {
     @Before
     fun setUp() = runTest {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        profiles = tempProfileRepository(folder.root)
+        profiles = memoryProfileRepository()
         profiles.save(Profile(heightCm = 180f, weightKg = 70f, sex = Sex.MALE))
         repo = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles, zone = { zone })
     }
@@ -202,5 +199,20 @@ class StepRepositoryTest {
         repo.addOffset(day, 1500)
         putMiui(day, 7, 1000)
         assertEquals(1500, repo.observeDay(day).first().steps)
+    }
+
+    @Test
+    fun aClockChangeMovesTheDayWithoutWaitingForTheTimer() = runTest {
+        val zone = java.time.ZoneId.of("UTC")
+        var clock = LocalDate.of(2026, 3, 10).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
+        val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+        val repo = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), memoryProfileRepository(), { zone }, { clock }, changes)
+        val seen = mutableListOf<LocalDate>()
+        val job = launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) { repo.observeTodayDate().collect { seen += it } }
+        clock += 86_400_000
+        changes.emit(Unit)
+        changes.emit(Unit)
+        assertEquals(listOf(LocalDate.of(2026, 3, 10), LocalDate.of(2026, 3, 11)), seen)
+        job.cancel()
     }
 }

@@ -38,6 +38,11 @@ class ParsingTest {
     }
 
     @Test
+    fun aGoalIsExplainedInDistanceAndTime() {
+        assertEquals("About 5.64 km, or 1h 20m of walking a day", goalInWords(8_000, Profile(heightCm = 170f), java.util.Locale.US))
+    }
+
+    @Test
     fun formatsWholeNumbersWithoutDecimals() {
         assertEquals("170", formatNumber(170f))
         assertEquals("70.5", formatNumber(70.5f))
@@ -57,7 +62,7 @@ class ProfileControlsTest {
             Column {
                 BodyStats(profile, { changes += it })
                 SexSelector(profile.sex, { changes += profile.copy(sex = it) })
-                GoalControl(profile.dailyGoal, { changes += profile.copy(dailyGoal = it) })
+                GoalControl(profile) { changes += profile.copy(dailyGoal = it) }
             }
         }
     }
@@ -67,17 +72,17 @@ class ProfileControlsTest {
         show(Profile(heightCm = 176f, weightKg = 72.5f))
         rule.onNodeWithText("176").assertIsDisplayed()
         rule.onNodeWithText("72.5").assertIsDisplayed()
-        rule.onNodeWithText("Height (cm)").assertIsDisplayed()
+        rule.onNodeWithText("Height, cm").assertIsDisplayed()
     }
 
     @Test
     fun tappingPlusAndMinusStepsByOne() {
         show(Profile(heightCm = 170f, weightKg = 70f))
-        rule.onNodeWithContentDescription("Increase Height (cm)").performClick()
+        rule.onNodeWithContentDescription("Increase Height, cm").performClick()
         assertEquals(171f, changes.last().heightCm)
-        rule.onNodeWithContentDescription("Decrease Height (cm)").performClick()
+        rule.onNodeWithContentDescription("Decrease Height, cm").performClick()
         assertEquals(170f, changes.last().heightCm)
-        rule.onNodeWithContentDescription("Increase Weight (kg)").performClick()
+        rule.onNodeWithContentDescription("Increase Weight, kg").performClick()
         assertEquals(71f, changes.last().weightKg)
         assertEquals(170f, changes.last().heightCm)
     }
@@ -85,18 +90,18 @@ class ProfileControlsTest {
     @Test
     fun valueStopsAtTheLimits() {
         show(Profile(heightCm = ProfileLimits.height.endInclusive, weightKg = ProfileLimits.weight.start))
-        rule.onNodeWithContentDescription("Increase Height (cm)").assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Decrease Height (cm)").assertIsEnabled()
-        rule.onNodeWithContentDescription("Decrease Weight (kg)").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Increase Height, cm").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Decrease Height, cm").assertIsEnabled()
+        rule.onNodeWithContentDescription("Decrease Weight, kg").assertIsNotEnabled()
     }
 
     @Test
     fun holdingKeepsStepping() {
         show(Profile(heightCm = 170f))
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithContentDescription("Increase Height (cm)").performTouchInput { down(center) }
+        rule.onNodeWithContentDescription("Increase Height, cm").performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(StepperTiming.HOLD_DELAY_MILLIS + StepperTiming.REPEAT_MILLIS * 5 + 20)
-        rule.onNodeWithContentDescription("Increase Height (cm)").performTouchInput { up() }
+        rule.onNodeWithContentDescription("Increase Height, cm").performTouchInput { up() }
         rule.mainClock.autoAdvance = true
         assertTrue("held steps: ${changes.size}", changes.size >= 5)
         assertEquals(170f + changes.size, changes.last().heightCm)
@@ -105,7 +110,7 @@ class ProfileControlsTest {
     @Test
     fun aQuickTapStepsOnce() {
         show(Profile(heightCm = 170f))
-        rule.onNodeWithContentDescription("Increase Height (cm)").performClick()
+        rule.onNodeWithContentDescription("Increase Height, cm").performClick()
         rule.waitForIdle()
         assertEquals(1, changes.size)
     }
@@ -113,7 +118,7 @@ class ProfileControlsTest {
     @Test
     fun accessibilityClickSteps() {
         show(Profile(heightCm = 170f))
-        rule.onNodeWithContentDescription("Increase Height (cm)").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Increase Height, cm").performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(171f, changes.last().heightCm)
     }
 
@@ -127,9 +132,10 @@ class ProfileControlsTest {
     @Test
     fun goalIsShownAndSnapsToFiveHundred() {
         show(Profile(dailyGoal = 10_000))
-        rule.onNodeWithText("10,000 steps").assertIsDisplayed()
+        rule.onNodeWithText("10,000").assertIsDisplayed()
         rule.onNodeWithContentDescription("Daily goal").performSemanticsAction(SemanticsActions.SetProgress) { it(8_260f) }
         assertEquals(8_500, changes.last().dailyGoal)
-        rule.onNodeWithText("8,500 steps").assertIsDisplayed()
+        rule.onNodeWithText("8,500").assertIsDisplayed()
+        assertEquals(1, changes.size)
     }
 }

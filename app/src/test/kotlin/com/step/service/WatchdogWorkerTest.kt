@@ -13,7 +13,7 @@ import com.step.data.StepDatabase
 import com.step.data.StepRepository
 import com.step.data.WalkRepository
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.domain.CounterReading
 import com.step.healthconnect.FakeHealthDataSource
 import com.step.healthconnect.HealthConnectSync
@@ -33,17 +33,12 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
 @RunWith(AndroidJUnit4::class)
 class WatchdogWorkerTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val app: StepApp = ApplicationProvider.getApplicationContext<Application>() as StepApp
     private lateinit var db: StepDatabase
     private lateinit var source: FakeStepSensorSource
@@ -55,7 +50,7 @@ class WatchdogWorkerTest {
     fun setUp() {
         WorkManagerTestInitHelper.initializeTestWorkManager(app)
         db = inMemoryDb(app)
-        val profiles = tempProfileRepository(folder.root)
+        val profiles = memoryProfileRepository()
         steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles)
         source = FakeStepSensorSource()
         healthSync = HealthConnectSync(health, db.healthDao(), profiles)

@@ -1,6 +1,5 @@
 package com.step
 
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -16,9 +15,9 @@ class MainActivityTest {
     @Test
     fun freshInstallShowsOnboarding() {
         rule.waitUntil(5_000) {
-            rule.onAllNodesWithTextCount("Welcome to Step") > 0
+            rule.onAllNodesWithTextCount("Every step, counted") > 0
         }
-        rule.onNodeWithText("Welcome to Step").assertIsDisplayed()
+        rule.onNodeWithText("Every step, counted").assertExists()
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTextCount(text: String) =

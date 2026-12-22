@@ -2,8 +2,6 @@ package com.step.ui.onboarding
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -52,25 +50,27 @@ class OnboardingContentTest {
     }
 
     @Test
-    fun continueIsDisabledUntilPermissionGranted() {
+    fun theWelcomePageAsksForAccessFirst() {
         show(0, granted = false)
-        rule.onNodeWithText("Continue").assertIsNotEnabled()
+        rule.onNodeWithText("Every step, counted").assertIsDisplayed()
         rule.onNodeWithText("Allow activity access").performClick()
         assertEquals(1, requested)
+        assertEquals(0, next)
+        rule.onNodeWithText("Back").assertDoesNotExist()
+    }
+
+    @Test
+    fun withAccessTheWelcomePageContinues() {
+        show(0, granted = true)
+        rule.onNodeWithText("Continue").performClick()
+        assertEquals(1, next)
+        rule.onNodeWithText("Not now").assertDoesNotExist()
     }
 
     @Test
     fun skipStillAdvances() {
         show(0, granted = false)
-        rule.onNodeWithText("Skip for now").performClick()
-        assertEquals(1, next)
-    }
-
-    @Test
-    fun grantedPermissionEnablesContinue() {
-        show(0, granted = true)
-        rule.onNodeWithText("Activity access granted.").assertExists()
-        rule.onNodeWithText("Continue").assertIsEnabled().performClick()
+        rule.onNodeWithText("Not now").performClick()
         assertEquals(1, next)
     }
 
@@ -78,7 +78,7 @@ class OnboardingContentTest {
     fun profilePageHasBackAndStart() {
         show(2, granted = true)
         rule.onNodeWithText("Back").performClick()
-        rule.onNodeWithText("Start").performClick()
+        rule.onNodeWithText("Start counting").performClick()
         assertEquals(1, back)
         assertEquals(1, finished)
     }
@@ -86,10 +86,10 @@ class OnboardingContentTest {
     @Test
     fun healthPageOffersConnectAndSkip() {
         show(1, granted = true)
-        rule.onNodeWithText("Past steps").assertIsDisplayed()
+        rule.onNodeWithText("Bring your past steps").assertIsDisplayed()
         rule.onNodeWithText("Connect Health Connect").performClick()
         assertEquals(1, connected)
-        rule.onNodeWithText("Skip for now").performClick()
+        rule.onNodeWithText("Skip").performClick()
         rule.onNodeWithText("Back").performClick()
         assertEquals(1, next)
         assertEquals(1, back)
@@ -108,15 +108,16 @@ class OnboardingContentTest {
     fun importingIsShownWhileSyncing() {
         health = HealthUiState.Connected(lastSyncMillis = null, syncing = true, failed = false)
         show(1, granted = true)
-        rule.onNodeWithText("Connected. Importing your history...").assertIsDisplayed()
+        rule.onNodeWithText("Connected. Importing your history\u2026").assertIsDisplayed()
     }
 
     @Test
-    fun unavailableHealthConnectCanBeSkipped() {
+    fun withoutHealthConnectSetupJustContinues() {
         health = HealthUiState.Unavailable
         show(1, granted = true)
-        rule.onNodeWithText("Health Connect is not available on this phone. You can skip this.").assertIsDisplayed()
-        rule.onNodeWithText("Skip for now").performClick()
+        rule.onNodeWithText("Health Connect is not available on this phone.").assertIsDisplayed()
+        rule.onNodeWithText("Skip").assertDoesNotExist()
+        rule.onNodeWithText("Continue").performClick()
         assertEquals(1, next)
     }
 
@@ -124,14 +125,14 @@ class OnboardingContentTest {
     fun updateRequiredAndLoadingStatesExplainThemselves() {
         health = HealthUiState.UpdateRequired
         show(1, granted = true)
-        rule.onNodeWithText("Update Health Connect from the Play Store to use this. You can also connect later in Settings.").assertIsDisplayed()
+        rule.onNodeWithText("Update Health Connect from the Play Store to use this. You can connect later in Settings.").assertIsDisplayed()
     }
 
     @Test
     fun loadingStateIsShown() {
         health = HealthUiState.Loading
         show(1, granted = true)
-        rule.onNodeWithText("Checking Health Connect...").assertIsDisplayed()
+        rule.onNodeWithText("Checking Health Connect\u2026").assertIsDisplayed()
     }
 
     @Test
@@ -147,33 +148,18 @@ class OnboardingContentTest {
     }
 
     @Test
-    fun welcomePageDescribesTheHardwareCounter() {
-        show(0, granted = false)
-        rule.onNodeWithText("Welcome to Step").assertIsDisplayed()
-        rule.onNodeWithText("Built-in hardware step counter").assertIsDisplayed()
-        rule.onNodeWithText("Activity access granted.").assertDoesNotExist()
-    }
-
-    @Test
-    fun healthPageSaysItIsReadOnly() {
-        show(1, granted = true)
-        rule.onNodeWithText("READ-ONLY").assertIsDisplayed()
-        rule.onNodeWithText("Connected. Your history is imported.").assertDoesNotExist()
-    }
-
-    @Test
     fun connectButtonIsHiddenOnceConnected() {
         health = HealthUiState.Connected(lastSyncMillis = 1L, syncing = false, failed = false)
         show(1, granted = true)
         rule.onNodeWithText("Connect Health Connect").assertDoesNotExist()
-        rule.onNodeWithText("Skip for now").assertDoesNotExist()
+        rule.onNodeWithText("Skip").assertDoesNotExist()
     }
 
     @Test
     fun profilePageEditsReachTheCaller() {
         show(2, granted = true)
-        rule.onNodeWithText("About you").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Increase Height (cm)").performClick()
+        rule.onNodeWithText("A little about you").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Increase Height, cm").performClick()
         assertEquals(Profile().heightCm + 1f, profileChanges.last().heightCm)
         rule.onNodeWithText("Female").performClick()
         assertEquals(Sex.FEMALE, profileChanges.last().sex)

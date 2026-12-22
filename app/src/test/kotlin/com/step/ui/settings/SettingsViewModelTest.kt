@@ -7,7 +7,7 @@ import com.step.data.StepDatabase
 import com.step.data.WalkRepository
 import com.step.data.WalkSessionEntity
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.domain.Accent
 import com.step.domain.Appearance
 import com.step.domain.Calibration
@@ -34,21 +34,16 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class SettingsViewModelTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private lateinit var db: StepDatabase
     private lateinit var walks: WalkRepository
     private lateinit var viewModel: SettingsViewModel
-    private val profiles by lazy { tempProfileRepository(folder.root) }
+    private val profiles by lazy { memoryProfileRepository() }
 
     @Before
     fun setUp() {
@@ -110,5 +105,25 @@ class SettingsViewModelTest {
         assertEquals(true, await { viewModel.stepNotification.first() })
         viewModel.setStepNotification(false)
         assertEquals(false, await { viewModel.stepNotification.first { !it } })
+    }
+
+    @Test
+    fun aResetCanBeUndone() = runTest {
+        profiles.setCalibration(Calibration(1.08f, 0.002f))
+        val before = viewModel.resetCalibration()
+        assertEquals(1f, profiles.current().strideCalibration, 0f)
+        viewModel.restoreCalibration(before)
+        await { while (profiles.current().strideCalibration == 1f) delay(10) }
+        assertEquals(1.08f, profiles.current().strideCalibration, 0f)
+        assertEquals(0.002f, profiles.current().strideSlope, 0f)
+        assertEquals(0L, profiles.calibrationSince.first())
+    }
+
+    @Test
+    fun setupStepsAreRememberedAndCanBeCleared() = runTest {
+        viewModel.setSetupFinished(GuidanceAction.AUTOSTART, true)
+        assertEquals(setOf(GuidanceAction.AUTOSTART), await { viewModel.finishedSetup.first { it.isNotEmpty() } })
+        viewModel.setSetupFinished(GuidanceAction.AUTOSTART, false)
+        assertEquals(emptySet<GuidanceAction>(), await { viewModel.finishedSetup.first { it.isEmpty() } })
     }
 }

@@ -6,11 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
@@ -25,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
@@ -53,17 +56,18 @@ fun StepperTile(
     modifier: Modifier = Modifier,
     canMinus: Boolean = true,
     canPlus: Boolean = true,
+    shape: Shape = MaterialTheme.shapes.large,
 ) {
-    Surface(modifier, shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Surface(modifier, shape = shape, color = MaterialTheme.colorScheme.card) {
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(
-                Modifier.fillMaxWidth().padding(top = 6.dp),
+                Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 StepperButton(Icons.Filled.Remove, "Decrease $label", canMinus, onMinus)
-                Text(value, style = MaterialTheme.typography.titleLarge)
+                Text(value, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
                 StepperButton(Icons.Filled.Add, "Increase $label", canPlus, onPlus)
             }
         }
@@ -71,14 +75,16 @@ fun StepperTile(
 }
 
 @Composable
-private fun StepperButton(icon: ImageVector, description: String, enabled: Boolean, onStep: () -> Unit) {
+private fun RowScope.StepperButton(icon: ImageVector, description: String, enabled: Boolean, onStep: () -> Unit) {
     val tick = rememberTick()
     val step by rememberUpdatedState(onStep)
     Box(
         Modifier
-            .size(38.dp)
+            .weight(1f, fill = false)
+            .widthIn(max = 48.dp)
+            .aspectRatio(1f)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.card)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
             .alpha(if (enabled) 1f else 0.38f)
             .semantics(mergeDescendants = true) {
                 contentDescription = description
@@ -106,6 +112,6 @@ private fun StepperButton(icon: ImageVector, description: String, enabled: Boole
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(24.dp))
     }
 }

@@ -20,26 +20,21 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ProfileRepositoryTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     @Test
     fun defaultsWhenEmpty() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         assertEquals(Profile(), repo.current())
         assertFalse(repo.onboarded.first())
     }
 
     @Test
     fun saveRoundTrips() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         val profile = Profile(182.5f, 81f, Sex.FEMALE, 12000, 1.07f, 79f, 0.002f)
         repo.save(profile)
         assertEquals(profile, repo.current())
@@ -47,7 +42,7 @@ class ProfileRepositoryTest {
 
     @Test
     fun clearingManualStrideRemovesIt() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         repo.save(Profile(manualStrideCm = 80f))
         repo.save(Profile(manualStrideCm = null))
         assertNull(repo.current().manualStrideCm)
@@ -55,7 +50,7 @@ class ProfileRepositoryTest {
 
     @Test
     fun calibrationUpdateKeepsOtherFields() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         repo.save(Profile(heightCm = 190f))
         repo.setCalibration(Calibration(0.95f, 0.003f))
         val p = repo.current()
@@ -66,14 +61,14 @@ class ProfileRepositoryTest {
 
     @Test
     fun onboardedFlagPersists() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         repo.markOnboarded()
         assertTrue(repo.onboarded.first())
     }
 
     @Test
     fun resetClearsCalibrationAndRemembersWhen() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         assertEquals(0L, repo.calibrationSince.first())
         repo.setCalibration(Calibration(1.1f, 0.004f))
         repo.resetCalibration(123_456L)
@@ -85,13 +80,13 @@ class ProfileRepositoryTest {
 
     @Test
     fun appearanceDefaultsToOliveSystemExpressive() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         assertEquals(Appearance(ThemeMode.SYSTEM, Accent.OLIVE, MotionMode.EXPRESSIVE), repo.appearance.first())
     }
 
     @Test
     fun appearanceRoundTripsAndStaysApartFromTheProfile() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         repo.save(Profile(heightCm = 188f))
         repo.setAppearance(Appearance(ThemeMode.DARK, Accent.CLAY, MotionMode.STANDARD))
         assertEquals(Appearance(ThemeMode.DARK, Accent.CLAY, MotionMode.STANDARD), repo.appearance.first())
@@ -102,13 +97,13 @@ class ProfileRepositoryTest {
 
     @Test
     fun widgetOptionsDefaultToEverythingOn() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         assertEquals(WidgetOptions(pulseStrip = true), repo.widgetOptions.first())
     }
 
     @Test
     fun widgetOptionsRoundTripAndStayApartFromOtherSettings() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         repo.setAppearance(Appearance(ThemeMode.DARK, Accent.OCEAN))
         repo.setWidgetOptions(WidgetOptions(pulseStrip = false))
         assertEquals(WidgetOptions(pulseStrip = false), repo.widgetOptions.first())
@@ -120,7 +115,7 @@ class ProfileRepositoryTest {
 
     @Test
     fun stepNotificationDefaultsToOnAndRoundTrips() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         assertEquals(true, repo.stepNotification.first())
         repo.setStepNotification(false)
         assertEquals(false, repo.stepNotification.first())
@@ -130,7 +125,7 @@ class ProfileRepositoryTest {
 
     @Test
     fun stepNotificationStaysApartFromTheOtherSettings() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         repo.setWidgetOptions(WidgetOptions(pulseStrip = false))
         repo.setStepNotification(false)
         assertEquals(WidgetOptions(pulseStrip = false), repo.widgetOptions.first())
@@ -139,7 +134,7 @@ class ProfileRepositoryTest {
 
     @Test
     fun dailyGoalFollowsTheProfile() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         assertEquals(Profile().dailyGoal, repo.dailyGoal.first())
         repo.save(Profile(dailyGoal = 12_500))
         assertEquals(12_500, repo.dailyGoal.first())
@@ -163,7 +158,7 @@ class ProfileRepositoryTest {
 
     @Test
     fun autoPauseIsOnUntilTurnedOff() = runTest {
-        val repo = tempProfileRepository(folder.root)
+        val repo = memoryProfileRepository()
         assertTrue(repo.autoPause.first())
         repo.setAutoPause(false)
         assertFalse(repo.autoPause.first())

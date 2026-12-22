@@ -35,7 +35,7 @@ import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h3000dp")
-class HealthCardTest {
+class SettingsContentTest {
     private val autoPauseChanges = mutableListOf<Boolean>()
 
     @get:Rule
@@ -59,33 +59,36 @@ class HealthCardTest {
     private var stepNotification = true
     private val notificationChanges = mutableListOf<Boolean>()
 
+    private var finished = emptySet<GuidanceAction>()
+    private val ticked = mutableListOf<Pair<GuidanceAction, Boolean>>()
+
     private fun show(state: HealthUiState) = rule.setContent {
-        StepTheme() {
+        StepTheme {
             SettingsContent(
-                appearance = appearance,
-                onAppearanceChange = { appearanceChanges += it },
-                widgetOptions = widgetOptions,
-                onWidgetOptionsChange = { widgetChanges += it },
-                stepNotification = stepNotification,
-                onStepNotificationChange = { notificationChanges += it },
-                autoPause = true,
-                onAutoPauseChange = { autoPauseChanges += it },
-                profile = profile,
-                onChange = { profileChanges += it },
-                calibration = calibration,
-                onResetCalibration = { resets++ },
-                health = state,
-                onConnectHealth = { connect++ },
-                onSyncHealth = { sync++ },
-                onReimportHealth = { reimport++ },
-                miui = miui,
-                onReimportMiui = { miuiReimport++ },
-                manufacturer = manufacturer,
-                onOpenBackgroundSetting = { opened += it },
-                contentPadding = PaddingValues(),
+                SettingsState(
+                    profile, appearance, stepNotification, widgetOptions, true, calibration, state, miui,
+                    BackgroundGuidance.steps(manufacturer), finished,
+                ),
+                SettingsActions(
+                    onProfile = { profileChanges += it },
+                    onAppearance = { appearanceChanges += it },
+                    onStepNotification = { notificationChanges += it },
+                    onWidgetOptions = { widgetChanges += it },
+                    onAutoPause = { autoPauseChanges += it },
+                    onResetCalibration = { resets++ },
+                    onConnectHealth = { connect++ },
+                    onSyncHealth = { sync++ },
+                    onReimportHealth = { reimport++ },
+                    onReimportMiui = { miuiReimport++ },
+                    onOpenGuidance = { opened += it },
+                    onFinishGuidance = { action, done -> ticked += action to done },
+                ),
+                PaddingValues(),
             )
         }
     }
+
+    private fun textStarts(text: String) = rule.onNodeWithText(text, substring = true)
 
     @Test
     fun notConnectedOffersConnect() {
@@ -97,21 +100,21 @@ class HealthCardTest {
     @Test
     fun unavailableAndUpdateRequiredExplainThemselves() {
         show(HealthUiState.Unavailable)
-        rule.onNodeWithText("Health Connect is not available on this phone.").assertIsDisplayed()
+        rule.onNodeWithText("Not available on this phone.").assertIsDisplayed()
     }
 
     @Test
     fun updateRequiredExplainsItself() {
         show(HealthUiState.UpdateRequired)
-        rule.onNodeWithText("Update Health Connect from the Play Store to import your step history.").assertIsDisplayed()
+        rule.onNodeWithText("Update Health Connect from the Play Store to import your steps.").assertIsDisplayed()
     }
 
     @Test
     fun connectedShowsSyncActions() {
         show(HealthUiState.Connected(lastSyncMillis = null, syncing = false, failed = false))
-        rule.onNodeWithText("Connected").assertIsDisplayed()
+        textStarts("Connected. Read-only").assertIsDisplayed()
         rule.onNodeWithText("Sync now").performClick()
-        rule.onNodeWithText("Re-import all").performClick()
+        rule.onNodeWithText("Re-import").performClick()
         assertEquals(1, sync)
         assertEquals(1, reimport)
     }
@@ -119,39 +122,51 @@ class HealthCardTest {
     @Test
     fun syncingDisablesActions() {
         show(HealthUiState.Connected(lastSyncMillis = 1L, syncing = true, failed = false))
-        rule.onNodeWithText("Syncing...").assertIsDisplayed()
+        textStarts("Working on it").assertIsDisplayed()
         rule.onNodeWithText("Sync now").assertIsNotEnabled()
     }
 
     @Test
     fun failureIsShown() {
         show(HealthUiState.Connected(lastSyncMillis = 1L, syncing = false, failed = true))
-        rule.onNodeWithText("Last sync failed. Try again.").assertIsDisplayed()
+        textStarts("The last try failed.").assertIsDisplayed()
     }
 
     @Test
     fun connectedStatesItIsReadOnly() {
         show(HealthUiState.Connected(lastSyncMillis = null, syncing = false, failed = false))
-        rule.onNodeWithText("Step only reads your Health Connect data. It never changes or adds anything there.").assertIsDisplayed()
+        textStarts("Step never changes your data.").assertIsDisplayed()
     }
 
     @Test
     fun otherPhonesGetOnlyTheBatteryStep() {
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Allow unrestricted battery use").assertIsDisplayed()
-        rule.onNodeWithText("Open battery settings").performClick()
+        rule.onNodeWithText("0 of 1 done").assertIsDisplayed()
+        rule.onNodeWithText("Unrestricted battery use").performClick()
         assertEquals(listOf(GuidanceAction.BATTERY), opened)
-        rule.onNodeWithText("Turn on autostart").assertDoesNotExist()
+        rule.onNodeWithText("Autostart").assertDoesNotExist()
     }
 
     @Test
     fun xiaomiPhonesGetAutostartSteps() {
         manufacturer = "Xiaomi"
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Turn on autostart").assertIsDisplayed()
-        rule.onNodeWithText("Open autostart").performClick()
-        rule.onNodeWithText("Open app info").performClick()
+        rule.onNodeWithText("Autostart").performClick()
+        rule.onNodeWithText("Battery saver: No restrictions").performClick()
         assertEquals(listOf(GuidanceAction.AUTOSTART, GuidanceAction.APP_DETAILS), opened)
+        assertEquals("opening a screen does not claim it is done", 0, ticked.size)
+    }
+
+    @Test
+    fun onlyStepsAndroidCannotCheckAreTickedByHand() {
+        manufacturer = "Xiaomi"
+        finished = setOf(GuidanceAction.BATTERY)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("1 of 3 done").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Autostart: not done").performClick()
+        assertEquals(listOf(GuidanceAction.AUTOSTART to true), ticked)
+        rule.onNodeWithContentDescription("Unrestricted battery use: done", substring = true).performClick()
+        assertEquals(1, ticked.size)
     }
 
     @Test
@@ -171,8 +186,8 @@ class HealthCardTest {
     fun xiaomiHistoryReimportAndStates() {
         miui = MiuiUiState.Ready(lastSyncMillis = null, syncing = false, failed = false)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Ready").assertIsDisplayed()
-        rule.onNodeWithText("Re-import all").performClick()
+        textStarts("Ready to import. Includes days before").assertIsDisplayed()
+        rule.onNodeWithText("Re-import").performClick()
         assertEquals(1, miuiReimport)
     }
 
@@ -180,22 +195,21 @@ class HealthCardTest {
     fun xiaomiHistoryShowsFailure() {
         miui = MiuiUiState.Ready(lastSyncMillis = 1L, syncing = false, failed = true)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Import failed. Try again.").assertIsDisplayed()
+        textStarts("The last try failed.").assertIsDisplayed()
     }
 
     @Test
-    fun strideSectionShowsConfidence() {
+    fun strideRowShowsTheCalibration() {
         profile = Profile(strideCalibration = 1.05f)
         calibration = CalibrationInfo(5, 95, 115, Confidence.HIGH)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Calibration x1.05 - Well calibrated").assertIsDisplayed()
-        rule.onNodeWithText("From 5 walks, at 95 to 115 steps/min.").assertIsDisplayed()
+        rule.onNodeWithText("Calibration \u00D71.05. From 5 walks, at 95 to 115 steps/min.").assertIsDisplayed()
     }
 
     @Test
     fun uncalibratedStrideExplainsHowToCalibrate() {
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Calibration x1.00 - Not calibrated yet").assertIsDisplayed()
+        rule.onNodeWithText("A GPS walk of 300 m or more tunes your stride.").assertIsDisplayed()
         rule.onNodeWithText("Reset").assertIsNotEnabled()
     }
 
@@ -219,8 +233,9 @@ class HealthCardTest {
     fun customStrideHidesCalibrationDetails() {
         profile = Profile(manualStrideCm = 78f)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Using your custom stride.").assertIsDisplayed()
-        rule.onNodeWithText("Calibration x1.00 - Not calibrated yet").assertDoesNotExist()
+        rule.onNodeWithText("Your own setting, so walks do not change it.").assertIsDisplayed()
+        rule.onNodeWithText("Stride 78.0 cm").assertIsDisplayed()
+        textStarts("Calibration").assertDoesNotExist()
     }
 
     @Test
@@ -269,55 +284,48 @@ class HealthCardTest {
     @Test
     fun motionCaptionDescribesTheScheme() {
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Springy and bouncy").assertIsDisplayed()
+        rule.onNodeWithText("Springy").assertIsDisplayed()
     }
 
     @Test
     fun strideShowsTheCurrentLength() {
-        profile = Profile(heightCm = 170f, strideCalibration = 1f)
+        profile = Profile(heightCm = 180f, strideCalibration = 1f)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("cm walking stride").assertIsDisplayed()
-    }
-
-    @Test
-    fun confidenceBarsDescribeTheLevel() {
-        calibration = CalibrationInfo(5, 95, 115, Confidence.HIGH)
-        show(HealthUiState.Loading)
-        rule.onNodeWithContentDescription("Confidence 3 of 3").assertIsDisplayed()
+        rule.onNodeWithText("Stride 74.7 cm").assertIsDisplayed()
     }
 
     @Test
     fun customStrideIsHiddenUntilAdvancedIsOpened() {
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Custom stride (cm, optional)").assertDoesNotExist()
-        rule.onNodeWithText("Advanced").performClick()
-        rule.onNodeWithText("Custom stride (cm, optional)").assertIsDisplayed()
+        rule.onNodeWithText("Step length in cm, empty for automatic").assertDoesNotExist()
+        rule.onNodeWithText("Custom stride").performClick()
+        rule.onNodeWithText("Step length in cm, empty for automatic").assertIsDisplayed()
     }
 
     @Test
     fun advancedStartsOpenWhenACustomStrideIsSet() {
         profile = Profile(manualStrideCm = 78f)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Custom stride (cm, optional)").assertIsDisplayed()
+        rule.onNodeWithText("Step length in cm, empty for automatic").assertIsDisplayed()
         rule.onNodeWithText("Reset").assertDoesNotExist()
     }
 
     @Test
     fun customStrideInputIsReportedWhenValid() {
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Advanced").performClick()
-        rule.onNodeWithText("Custom stride (cm, optional)").performTextInput("80")
+        rule.onNodeWithText("Custom stride").performClick()
+        rule.onNodeWithText("Step length in cm, empty for automatic").performTextInput("80")
         assertEquals(80f, profileChanges.last().manualStrideCm)
-        rule.onNodeWithText("Custom stride (cm, optional)").performTextClearance()
+        rule.onNodeWithText("Step length in cm, empty for automatic").performTextClearance()
         assertEquals(null, profileChanges.last().manualStrideCm)
     }
 
     @Test
     fun goalHeightWeightAndSexAreReported() {
         show(HealthUiState.Loading)
-        rule.onNodeWithContentDescription("Increase Height (cm)").performClick()
+        rule.onNodeWithContentDescription("Increase Height, cm").performClick()
         assertEquals(Profile().heightCm + 1f, profileChanges.last().heightCm)
-        rule.onNodeWithContentDescription("Decrease Weight (kg)").performClick()
+        rule.onNodeWithContentDescription("Decrease Weight, kg").performClick()
         assertEquals(Profile().weightKg - 1f, profileChanges.last().weightKg)
         rule.onNodeWithText("Female").performClick()
         assertEquals(Sex.FEMALE, profileChanges.last().sex)
@@ -328,7 +336,6 @@ class HealthCardTest {
     @Test
     fun notificationSwitchIsShownAndToggled() {
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Notification").assertIsDisplayed()
         rule.onNodeWithText("Step notification").performClick()
         assertEquals(false, notificationChanges.last())
     }
@@ -344,14 +351,13 @@ class HealthCardTest {
     @Test
     fun notificationSwitchExplainsWhatOffMeans() {
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Today's steps in the notification shade. Off stops the always-on step service; your phone still counts steps and catches up when you open Step.").assertIsDisplayed()
+        rule.onNodeWithText("Live count in the shade. When off, steps still catch up on opening.").assertIsDisplayed()
     }
 
     @Test
     fun widgetOptionIsShownAndToggled() {
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Home screen widget").assertIsDisplayed()
-        rule.onNodeWithText("Hourly pulse strip").performClick()
+        rule.onNodeWithText("Hourly chart on 4\u00D72 widget").performClick()
         assertEquals(WidgetOptions(pulseStrip = false), widgetChanges.last())
     }
 
@@ -359,20 +365,8 @@ class HealthCardTest {
     fun turnedOffPulseStripIsReflectedInTheSwitch() {
         widgetOptions = WidgetOptions(pulseStrip = false)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Hourly pulse strip").performClick()
+        rule.onNodeWithText("Hourly chart on 4\u00D72 widget").performClick()
         assertEquals(WidgetOptions(pulseStrip = true), widgetChanges.last())
-    }
-
-    @Test
-    fun thereIsNoWalkButtonOption() {
-        show(HealthUiState.Loading)
-        rule.onNodeWithText("Quick walk button").assertDoesNotExist()
-    }
-
-    @Test
-    fun healthConnectIsLabelledReadOnly() {
-        show(HealthUiState.NotConnected)
-        rule.onNodeWithText("Read-only").assertIsDisplayed()
     }
 
     @Test

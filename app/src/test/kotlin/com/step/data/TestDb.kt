@@ -1,19 +1,25 @@
 package com.step.data
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.core.DataStore
 import android.content.Context
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import java.io.File
 
 fun inMemoryDb(context: Context): StepDatabase =
     Room.inMemoryDatabaseBuilder(context, StepDatabase::class.java).allowMainThreadQueries().build()
 
-fun tempProfileRepository(dir: File, name: String = "profile"): ProfileRepository {
-    val store = PreferenceDataStoreFactory.create(scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)) {
-        File(dir, "$name.preferences_pb")
-    }
-    return ProfileRepository(store)
+private class MemoryPreferences : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+    private val mutex = Mutex()
+    override val data: Flow<Preferences> = state
+
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+        mutex.withLock { transform(state.value).also { state.value = it } }
 }
+
+fun memoryProfileRepository() = ProfileRepository(MemoryPreferences())

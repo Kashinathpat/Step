@@ -3,11 +3,12 @@ package com.step.ui.settings
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.PowerManager
 import android.provider.Settings
 
 enum class GuidanceAction { BATTERY, AUTOSTART, APP_DETAILS }
 
-data class GuidanceStep(val title: String, val body: String, val action: GuidanceAction, val button: String)
+data class GuidanceStep(val title: String, val body: String, val action: GuidanceAction)
 
 object BackgroundGuidance {
     private val XIAOMI_BRANDS = setOf("xiaomi", "redmi", "poco")
@@ -15,33 +16,15 @@ object BackgroundGuidance {
     fun isXiaomi(manufacturer: String) = manufacturer.lowercase() in XIAOMI_BRANDS
 
     fun steps(manufacturer: String): List<GuidanceStep> = buildList {
-        add(
-            GuidanceStep(
-                "Allow unrestricted battery use",
-                "Find Step in the list and choose Don't optimize, so the live count is not paused.",
-                GuidanceAction.BATTERY,
-                "Open battery settings",
-            )
-        )
+        add(GuidanceStep("Unrestricted battery use", "Find Step and choose Don't optimize.", GuidanceAction.BATTERY))
         if (isXiaomi(manufacturer)) {
-            add(
-                GuidanceStep(
-                    "Turn on autostart",
-                    "MIUI stops apps in the background unless autostart is on for them.",
-                    GuidanceAction.AUTOSTART,
-                    "Open autostart",
-                )
-            )
-            add(
-                GuidanceStep(
-                    "Set battery saver to No restrictions",
-                    "Open App info, then Battery saver, and pick No restrictions.",
-                    GuidanceAction.APP_DETAILS,
-                    "Open app info",
-                )
-            )
+            add(GuidanceStep("Autostart", "MIUI stops background apps without it.", GuidanceAction.AUTOSTART))
+            add(GuidanceStep("Battery saver: No restrictions", "App info, then Battery saver.", GuidanceAction.APP_DETAILS))
         }
     }
+
+    fun batteryUnrestricted(context: Context): Boolean =
+        context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
 }
 
 object BackgroundSettingsLauncher {

@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -46,8 +48,8 @@ fun AppearanceSection(
     onChange: (Appearance) -> Unit,
 ) {
     val systemDark = isSystemInDarkTheme()
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             LabelRow(
                 "Theme",
                 if (appearance.theme == ThemeMode.SYSTEM) "Following system (${if (systemDark) "dark" else "light"})" else "",
@@ -61,7 +63,7 @@ fun AppearanceSection(
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             LabelRow("Color", swatches.getValue(appearance.accent).first)
-            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 swatches.forEach { (accent, swatch) ->
                     val (name, color) = swatch
                     Swatch(name, color, appearance.accent == accent) {
@@ -71,8 +73,8 @@ fun AppearanceSection(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LabelRow("Motion", if (appearance.motion == MotionMode.EXPRESSIVE) "Springy and bouncy" else "Calm and quick")
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LabelRow("Motion", if (appearance.motion == MotionMode.EXPRESSIVE) "Springy" else "Calm")
             SegmentedButtons(
                 options = listOf("Expressive", "Standard"),
                 selected = MotionMode.entries.indexOf(appearance.motion),
@@ -83,19 +85,21 @@ fun AppearanceSection(
 }
 
 @Composable
-fun LabelRow(label: String, caption: String) {
+private fun LabelRow(label: String, caption: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(label, style = MaterialTheme.typography.titleSmall)
-        Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(caption, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun Swatch(name: String, color: Color, selected: Boolean, onClick: () -> Unit) {
+private fun RowScope.Swatch(name: String, color: Color, selected: Boolean, onClick: () -> Unit) {
     val tick = rememberTick()
     Box(
         Modifier
-            .size(52.dp)
+            .weight(1f, fill = false)
+            .widthIn(max = 56.dp)
+            .aspectRatio(1f)
             .clip(if (selected) LobedShape.COOKIE else CircleShape)
             .background(color)
             .selectable(selected = selected, role = Role.RadioButton, onClick = { tick(); onClick() })

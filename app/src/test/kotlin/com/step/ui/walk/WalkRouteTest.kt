@@ -18,7 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.StepApp
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.service.WalkSessionService
 import com.step.testContainer
 import com.step.ui.WalkRoute
@@ -33,7 +33,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -42,11 +41,10 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w411dp-h2000dp")
 class WalkRouteTest {
     private val rule = createComposeRule()
-    private val folder = TemporaryFolder()
     private val database = object : ExternalResource() {
         override fun before() {
             db = inMemoryDb(app)
-            app.container = testContainer(db, tempProfileRepository(folder.root), location = location)
+            app.container = testContainer(db, memoryProfileRepository(), location = location)
             shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             manager.setProviderEnabled(LocationManager.GPS_PROVIDER, true)
         }
@@ -55,7 +53,7 @@ class WalkRouteTest {
     }
 
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(folder).around(database).around(rule)
+    val rules: RuleChain = RuleChain.outerRule(database).around(rule)
 
     private val app = ApplicationProvider.getApplicationContext<Application>() as StepApp
     private val location = FakeLocationSource()

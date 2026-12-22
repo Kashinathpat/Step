@@ -14,7 +14,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import com.step.StepApp
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.service.StepTrackingService
 import com.step.testContainer
 import kotlinx.coroutines.runBlocking
@@ -24,20 +24,15 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
 @RunWith(AndroidJUnit4::class)
 class TrackingStarterTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val app = ApplicationProvider.getApplicationContext<Application>() as StepApp
     private lateinit var db: StepDatabase
-    private val profiles by lazy { tempProfileRepository(folder.root) }
+    private val profiles by lazy { memoryProfileRepository() }
 
     @Before
     fun setUp() {

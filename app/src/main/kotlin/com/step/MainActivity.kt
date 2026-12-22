@@ -25,6 +25,7 @@ import androidx.lifecycle.lifecycleScope
 import com.step.domain.Appearance
 import com.step.tracking.TrackingStarter
 import com.step.ui.StepRoot
+import com.step.ui.settings.SystemSettings
 import com.step.ui.theme.StepTheme
 import kotlinx.coroutines.launch
 
@@ -32,8 +33,11 @@ class MainActivity : ComponentActivity() {
     private var permissionGranted by mutableStateOf(false)
     private var openTodayRequest by mutableStateOf(false)
 
+    private var permissionBlocked = false
+
     private val permissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         refreshPermission()
+        permissionBlocked = !permissionGranted && !shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -86,6 +90,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestPermissions() {
+        // After a final denial Android ignores further requests, so the button has to lead to the app settings.
+        if (permissionBlocked) {
+            SystemSettings.open(this, SystemSettings.appDetails(this))
+            return
+        }
         val wanted = buildList {
             add(Manifest.permission.ACTIVITY_RECOGNITION)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)

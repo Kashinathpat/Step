@@ -7,7 +7,7 @@ import com.step.data.StepDatabase
 import com.step.data.WalkRepository
 import com.step.data.WalkSessionEntity
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.domain.Calibration
 import com.step.domain.CalibrationInfo
 import com.step.domain.Confidence
@@ -21,16 +21,11 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class StrideCalibrationUpdaterTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private lateinit var db: StepDatabase
     private lateinit var profiles: ProfileRepository
     private lateinit var walks: WalkRepository
@@ -52,7 +47,7 @@ class StrideCalibrationUpdaterTest {
     @Before
     fun setUp() = runTest {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        profiles = tempProfileRepository(folder.root)
+        profiles = memoryProfileRepository()
         profiles.save(profile)
         walks = WalkRepository(db.walkDao())
         updater = StrideCalibrationUpdater(walks, profiles)

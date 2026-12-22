@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.step.domain.peakIndex
 import com.step.ui.theme.card
@@ -41,10 +42,11 @@ fun HourlyCard(hourly: List<Int>) {
 fun CardSurface(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.card,
+    horizontalPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Surface(
-        modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+        modifier.padding(horizontal = horizontalPadding).fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = color,
         contentColor = contentColorFor(color),

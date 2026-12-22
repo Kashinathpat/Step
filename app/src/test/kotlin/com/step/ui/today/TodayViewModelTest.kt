@@ -6,7 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.data.StepDatabase
 import com.step.data.StepRepository
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.domain.CounterReading
 import com.step.domain.DeltaResult
 import com.step.domain.MinuteAllocation
@@ -26,9 +26,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.ZoneId
@@ -36,15 +34,12 @@ import java.time.ZoneId
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class TodayViewModelTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val zone = ZoneId.of("UTC")
     private val noon = LocalDate.of(2026, 3, 10).atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
     private lateinit var db: StepDatabase
     private lateinit var steps: StepRepository
     private lateinit var viewModel: TodayViewModel
-    private val profiles by lazy { tempProfileRepository(folder.root) }
+    private val profiles by lazy { memoryProfileRepository() }
 
     @Before
     fun setUp() {

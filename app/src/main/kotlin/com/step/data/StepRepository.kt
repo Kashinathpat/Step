@@ -13,8 +13,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -26,6 +28,7 @@ class StepRepository(
     private val profiles: ProfileRepository,
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
     private val nowMillis: () -> Long = System::currentTimeMillis,
+    private val clockChanges: Flow<Unit> = emptyFlow(),
 ) {
     suspend fun lastReading(): CounterReading? = dao.counterState()?.let {
         CounterReading(it.counter, it.bootCount, it.timeMillis, it.sinceBootMillis)
@@ -39,13 +42,18 @@ class StepRepository(
 
     fun today(): LocalDate = Instant.ofEpochMilli(nowMillis()).atZone(zone()).toLocalDate()
 
-    fun observeTodayDate(): Flow<LocalDate> = flow {
+    // The timer alone is late when the phone sleeps through midnight, so clock broadcasts are followed too.
+    fun observeTodayDate(): Flow<LocalDate> = merge(midnights(), clockChanges)
+        .map { today() to zone() }
+        .distinctUntilChanged()
+        .map { (day, _) -> day }
+
+    private fun midnights(): Flow<Unit> = flow {
         while (true) {
-            val day = today()
-            emit(day)
-            delay(startMillis(day.plusDays(1), zone()) - nowMillis() + 1)
+            emit(Unit)
+            delay(startMillis(today().plusDays(1), zone()) - nowMillis() + 1)
         }
-    }.distinctUntilChanged()
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeToday(): Flow<DayStats> = observeTodayDate().flatMapLatest { observeDay(it) }

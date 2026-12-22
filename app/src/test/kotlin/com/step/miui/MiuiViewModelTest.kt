@@ -5,7 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.domain.StepInterval
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -24,17 +24,12 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class MiuiViewModelTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private lateinit var db: StepDatabase
     private lateinit var source: FakeMiuiStepSource
     private lateinit var viewModel: MiuiViewModel
@@ -43,7 +38,7 @@ class MiuiViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        val profiles = tempProfileRepository(folder.root)
+        val profiles = memoryProfileRepository()
         source = FakeMiuiStepSource()
         viewModel = MiuiViewModel(MiuiStepSync(source, db.miuiDao(), profiles, nowMillis = { 1_800_000_000_000 }), profiles)
     }

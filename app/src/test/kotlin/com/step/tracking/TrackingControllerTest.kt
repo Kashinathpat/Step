@@ -5,7 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.data.StepDatabase
 import com.step.data.StepRepository
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.domain.CounterReading
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -21,18 +21,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class TrackingControllerTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val zone = ZoneId.of("UTC")
     private val day = LocalDate.of(2026, 3, 10)
     private val noon = day.atTime(12, 0).atZone(zone).toInstant().toEpochMilli()
@@ -47,7 +42,7 @@ class TrackingControllerTest {
     @Before
     fun setUp() {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), tempProfileRepository(folder.root), { zone }, { noon })
+        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), memoryProfileRepository(), { zone }, { noon })
         source = FakeStepSensorSource()
         controller = TrackingController(source, steps) { zone }
     }

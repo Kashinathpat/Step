@@ -1,10 +1,12 @@
 package com.step
 
 import android.content.Context
+import android.content.Intent
 import com.step.data.ProfileRepository
 import com.step.data.StepDatabase
 import com.step.data.StepRepository
 import com.step.data.WalkRepository
+import com.step.data.broadcastTicks
 import com.step.domain.TodaySummary
 import com.step.healthconnect.AndroidHealthDataSource
 import com.step.healthconnect.HealthConnectSync
@@ -42,7 +44,10 @@ class AppContainer(
         fun create(context: Context): AppContainer {
             val db = StepDatabase.create(context)
             val profiles = ProfileRepository(context)
-            val steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles)
+            val steps = StepRepository(
+                db.stepDao(), db.healthDao(), db.miuiDao(), profiles,
+                clockChanges = context.broadcastTicks(Intent.ACTION_DATE_CHANGED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED),
+            )
             val sensor = AndroidStepSensorSource(context)
             val healthSync = HealthConnectSync(AndroidHealthDataSource(context), db.healthDao(), profiles)
             val walks = WalkRepository(db.walkDao())

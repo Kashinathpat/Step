@@ -8,7 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.StepApp
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.testContainer
 import com.step.tracking.FakeStepSensorSource
 import org.junit.After
@@ -18,9 +18,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
@@ -30,9 +28,6 @@ import org.robolectric.shadows.ShadowLooper
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StepTrackingServiceTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val app = ApplicationProvider.getApplicationContext<Application>() as StepApp
     private lateinit var db: StepDatabase
 
@@ -58,7 +53,7 @@ class StepTrackingServiceTest {
 
     @Test
     fun startsWithAPlainPlaceholderThenShowsTheRichNotification() {
-        app.container = testContainer(db, tempProfileRepository(folder.root))
+        app.container = testContainer(db, memoryProfileRepository())
         val service = Robolectric.buildService(StepTrackingService::class.java).create().get()
         val placeholder = shadowOf(service).lastForegroundNotification
         assertNotNull(placeholder)
@@ -72,7 +67,7 @@ class StepTrackingServiceTest {
 
     @Test
     fun stopsItselfWithoutAStepSensor() {
-        app.container = testContainer(db, tempProfileRepository(folder.root), FakeStepSensorSource(available = false))
+        app.container = testContainer(db, memoryProfileRepository(), FakeStepSensorSource(available = false))
         val service = Robolectric.buildService(StepTrackingService::class.java).create().get()
         assertTrue(shadowOf(service).isStoppedBySelf)
     }

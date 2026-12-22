@@ -6,7 +6,7 @@ import app.cash.turbine.test
 import com.step.data.StepDatabase
 import com.step.data.StepRepository
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.domain.CounterReading
 import com.step.domain.DeltaResult
 import com.step.domain.MinuteAllocation
@@ -14,18 +14,13 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class ObserveTodayTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val zone = ZoneId.of("UTC")
     private val day = LocalDate.of(2026, 3, 10)
     private var now = day.atTime(23, 59).atZone(zone).toInstant().toEpochMilli()
@@ -35,7 +30,7 @@ class ObserveTodayTest {
     @Before
     fun setUp() {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), tempProfileRepository(folder.root), { zone }, { now })
+        steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), memoryProfileRepository(), { zone }, { now })
     }
 
     @After

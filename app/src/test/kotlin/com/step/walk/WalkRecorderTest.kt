@@ -7,7 +7,7 @@ import com.step.data.ProfileRepository
 import com.step.data.StepDatabase
 import com.step.data.WalkRepository
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.domain.CounterReading
 import com.step.domain.GpsFix
 import com.step.domain.Profile
@@ -28,17 +28,12 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import kotlin.random.Random
 
 @RunWith(AndroidJUnit4::class)
 class WalkRecorderTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val base = 1_800_000_000_000L
     private var now = base
     private lateinit var db: StepDatabase
@@ -52,7 +47,7 @@ class WalkRecorderTest {
     @Before
     fun setUp() {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        profiles = tempProfileRepository(folder.root)
+        profiles = memoryProfileRepository()
         walks = WalkRepository(db.walkDao())
         location = FakeLocationSource()
         sensor = FakeStepSensorSource()

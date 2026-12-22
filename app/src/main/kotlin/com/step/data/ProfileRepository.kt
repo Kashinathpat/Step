@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.step.domain.Accent
 import com.step.domain.Appearance
@@ -24,6 +25,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.profileStore: DataStore<Preferences> by preferencesDataStore("profile")
+
+class CalibrationBackup(val calibration: Calibration, val sinceMillis: Long)
 
 class ProfileRepository(private val store: DataStore<Preferences>) {
     constructor(context: Context) : this(context.applicationContext.profileStore)
@@ -89,11 +92,19 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         }
     }
 
-    suspend fun resetCalibration(sinceMillis: Long) {
+    // Returns what was there before, so a reset can be undone.
+    suspend fun resetCalibration(sinceMillis: Long): CalibrationBackup {
+        val profile = current()
+        val backup = CalibrationBackup(Calibration(profile.strideCalibration, profile.strideSlope), calibrationSince.first())
+        restoreCalibration(CalibrationBackup(Calibration.NEUTRAL, sinceMillis))
+        return backup
+    }
+
+    suspend fun restoreCalibration(backup: CalibrationBackup) {
         store.edit {
-            it[CALIBRATION] = Calibration.NEUTRAL.factor
-            it[STRIDE_SLOPE] = Calibration.NEUTRAL.slopePerSpm
-            it[CALIBRATION_SINCE] = sinceMillis
+            it[CALIBRATION] = backup.calibration.factor
+            it[STRIDE_SLOPE] = backup.calibration.slopePerSpm
+            it[CALIBRATION_SINCE] = backup.sinceMillis
         }
     }
 
@@ -121,6 +132,12 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         store.edit { it[STEP_NOTIFICATION] = enabled }
     }
 
+    val finishedSetup: Flow<Set<String>> = store.data.map { it[FINISHED_SETUP].orEmpty() }
+
+    suspend fun setSetupFinished(item: String, finished: Boolean) {
+        store.edit { it[FINISHED_SETUP] = it[FINISHED_SETUP].orEmpty().let { done -> if (finished) done + item else done - item } }
+    }
+
     suspend fun setAutoPause(enabled: Boolean) {
         store.edit { it[AUTO_PAUSE] = enabled }
     }
@@ -145,6 +162,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val ACCENT = stringPreferencesKey("accent")
         val MOTION_MODE = stringPreferencesKey("motion_mode")
         val WIDGET_PULSE_STRIP = booleanPreferencesKey("widget_pulse_strip")
+        val FINISHED_SETUP = stringSetPreferencesKey("finished_setup")
         val AUTO_PAUSE = booleanPreferencesKey("auto_pause")
         val STEP_NOTIFICATION = booleanPreferencesKey("step_notification")
 

@@ -11,7 +11,7 @@ import com.step.data.StepDatabase
 import com.step.data.StepRepository
 import com.step.data.WalkRepository
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.healthconnect.FakeHealthDataSource
 import com.step.healthconnect.HealthConnectSync
 import com.step.miui.FakeMiuiStepSource
@@ -31,9 +31,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
@@ -41,9 +39,6 @@ import org.robolectric.shadows.ShadowLooper
 
 @RunWith(AndroidJUnit4::class)
 class WalkSessionServiceTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private companion object {
         const val SERVICE_GRACE_MILLIS = 5_000L
     }
@@ -57,7 +52,7 @@ class WalkSessionServiceTest {
     fun setUp() {
         db = inMemoryDb(app)
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val profiles = tempProfileRepository(folder.root)
+        val profiles = memoryProfileRepository()
         val sensor = FakeStepSensorSource()
         val steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles)
         val walks = WalkRepository(db.walkDao())

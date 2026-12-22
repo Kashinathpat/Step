@@ -1,7 +1,12 @@
 package com.step.ui.onboarding
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -10,13 +15,14 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -26,33 +32,35 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.step.domain.Profile
 import com.step.healthconnect.HealthUiState
 import com.step.ui.settings.BodyStats
 import com.step.ui.settings.GoalControl
 import com.step.ui.settings.SexSelector
-import com.step.ui.theme.card
+import com.step.ui.theme.LobedShape
+import com.step.ui.theme.LocalWavy
 
 const val ONBOARDING_PAGES = 3
 
@@ -71,7 +79,7 @@ fun OnboardingContent(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().safeDrawingPadding()) {
-        ProgressBars(page, Modifier.padding(horizontal = 20.dp, vertical = 14.dp))
+        ProgressBars(page, Modifier.padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp))
         AnimatedContent(
             targetState = page,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -82,32 +90,51 @@ fun OnboardingContent(
             },
             label = "onboarding-page",
         ) { current ->
-            Page(
-                Modifier.fillMaxSize().padding(horizontal = 24.dp).padding(bottom = 20.dp),
-                body = {
-                    when (current) {
-                        0 -> WelcomeBody()
-                        1 -> HealthBody(health)
-                        else -> ProfileBody(profile, onProfileChange)
-                    }
-                },
-                actions = {
-                    when (current) {
-                        0 -> WelcomeActions(permissionGranted, onRequestPermission, onNext)
-                        1 -> HealthActions(health, onConnectHealth, onNext, onBack)
-                        else -> ProfileActions(onBack, onFinish)
-                    }
-                },
-            )
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (current) {
+                    0 -> WelcomePage()
+                    1 -> HistoryPage(health)
+                    else -> ProfilePage(profile, onProfileChange)
+                }
+            }
         }
-    }
-}
-
-@Composable
-private fun Page(modifier: Modifier, body: @Composable ColumnScope.() -> Unit, actions: @Composable ColumnScope.() -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.SpaceBetween) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp), content = body)
-        Column(Modifier.padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = actions)
+        val connect = page == 1 && health == HealthUiState.NotConnected
+        val ask = page == 0 && !permissionGranted
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = when {
+                    ask -> onRequestPermission
+                    connect -> onConnectHealth
+                    page == ONBOARDING_PAGES - 1 -> onFinish
+                    else -> onNext
+                },
+                modifier = Modifier.fillMaxWidth().height(72.dp),
+            ) {
+                Text(
+                    when {
+                        ask -> "Allow activity access"
+                        connect -> "Connect Health Connect"
+                        page == ONBOARDING_PAGES - 1 -> "Start counting"
+                        else -> "Continue"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                )
+            }
+            Row(Modifier.height(56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (page > 0) {
+                    Button(
+                        onClick = onBack,
+                        modifier = Modifier.weight(1f).height(56.dp),
+                        colors = ButtonDefaults.buttonColors(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface),
+                    ) { Text("Back", style = MaterialTheme.typography.titleMedium) }
+                }
+                if (ask || connect) {
+                    TextButton(onClick = onNext, modifier = Modifier.weight(1f).height(56.dp)) {
+                        Text(if (ask) "Not now" else "Skip", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -115,155 +142,88 @@ private fun Page(modifier: Modifier, body: @Composable ColumnScope.() -> Unit, a
 private fun ProgressBars(page: Int, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().semantics { contentDescription = "Step ${page + 1} of $ONBOARDING_PAGES" },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         repeat(ONBOARDING_PAGES) { index ->
-            val fill by animateFloatAsState(if (index <= page) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "bar")
-            Box(
-                Modifier.weight(1f).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            ) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(fill).background(MaterialTheme.colorScheme.primary))
-            }
+            val weight by animateFloatAsState(if (index == page) 1.8f else 1f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "bar")
+            val color = if (index <= page) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest
+            Box(Modifier.weight(weight.coerceAtLeast(0.1f)).height(8.dp).background(color, CircleShape))
         }
     }
 }
 
 @Composable
-private fun HeroCard(color: Color, content: @Composable () -> Unit) {
-    Surface(Modifier.fillMaxWidth().height(164.dp), shape = RoundedCornerShape(32.dp), color = color) {
-        Box(contentAlignment = Alignment.Center) { content() }
+private fun slowTurn(): State<Float> =
+    if (!LocalWavy.current) remember { mutableFloatStateOf(0f) }
+    else rememberInfiniteTransition(label = "art").animateFloat(0f, 360f, infiniteRepeatable(tween(28_500, easing = LinearEasing)), label = "turn")
+
+@Composable
+private fun ArtBadge(shape: LobedShape, size: Dp, fill: Color, icon: ImageVector, tint: Color, turn: () -> Float, modifier: Modifier = Modifier) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().graphicsLayer { rotationZ = turn() }.background(fill, shape))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.44f))
     }
 }
 
 @Composable
-private fun IconTile(icon: ImageVector, container: Color, content: Color, size: Int = 60) {
-    Box(Modifier.size(size.dp).clip(RoundedCornerShape((size / 3).dp)).background(container), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size((size / 2).dp))
+private fun ArtCard(color: Color, content: @Composable (width: Dp, turn: () -> Float) -> Unit) {
+    val turn = slowTurn()
+    Surface(Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(1.06f), shape = RoundedCornerShape(48.dp), color = color) {
+        BoxWithConstraints { content(maxWidth) { turn.value } }
     }
 }
 
 @Composable
-private fun Headline(text: String) {
-    Text(text, style = MaterialTheme.typography.displaySmall.copy(fontSize = 32.sp))
+private fun Headline(title: String, blurb: String) {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(title, style = MaterialTheme.typography.displayMedium)
+        Text(blurb, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable
-private fun Blurb(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-@Composable
-private fun WelcomeBody() {
+private fun WelcomePage() {
     val scheme = MaterialTheme.colorScheme
-    HeroCard(scheme.primaryContainer) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            IconTile(Icons.AutoMirrored.Filled.DirectionsWalk, scheme.primary, scheme.onPrimary)
-            Text("Built-in hardware step counter", style = MaterialTheme.typography.labelLarge, color = scheme.onPrimaryContainer)
+    ArtCard(scheme.primaryContainer) { width, turn ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            ArtBadge(LobedShape.BIG_COOKIE, width * 0.79f, scheme.primary, Icons.AutoMirrored.Filled.DirectionsWalk, scheme.onPrimary, turn)
         }
     }
-    Headline("Welcome to Step")
-    Blurb(
-        "Count steps, distance, calories and the time for every kilometer. " +
-            "Step uses your phone's built-in step counter, so it keeps counting even when the app is closed."
-    )
+    Headline("Every step, counted", "Step uses your phone's own step counter, so it keeps counting even when the app is closed.")
 }
 
 @Composable
-private fun WelcomeActions(granted: Boolean, onRequestPermission: () -> Unit, onNext: () -> Unit) {
-    if (granted) {
-        Row(
-            Modifier.fillMaxWidth().clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer).padding(vertical = 15.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(18.dp))
-            Text("Activity access granted.", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-        }
-    } else {
-        Button(onClick = onRequestPermission, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Allow activity access") }
-    }
-    if (granted) {
-        Button(onClick = onNext, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Continue") }
-    } else {
-        FilledTonalButton(onClick = onNext, enabled = false, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Continue") }
-        TextButton(onClick = onNext, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }
-    }
-}
-
-@Composable
-private fun HealthBody(health: HealthUiState) {
+private fun HistoryPage(health: HealthUiState) {
     val scheme = MaterialTheme.colorScheme
-    HeroCard(scheme.tertiaryContainer) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconTile(Icons.Filled.Favorite, scheme.card, scheme.tertiary, 52)
-            Text("READ-ONLY", style = MaterialTheme.typography.labelLarge, color = scheme.onTertiaryContainer)
-            IconTile(Icons.AutoMirrored.Filled.DirectionsWalk, scheme.card, scheme.primary, 52)
-        }
+    ArtCard(scheme.tertiaryContainer) { width, turn ->
+        ArtBadge(LobedShape.FLOWER, width * 0.47f, scheme.tertiary, Icons.Filled.Favorite, scheme.onTertiary, turn, Modifier.offset(width * 0.09f, width * 0.18f))
+        ArtBadge(
+            LobedShape.COOKIE, width * 0.39f, scheme.primary, Icons.AutoMirrored.Filled.DirectionsWalk, scheme.onPrimary, { -turn() },
+            Modifier.offset(width * 0.53f, width * 0.42f),
+        )
     }
-    Headline("Past steps")
-    Blurb(
-        "Bring in step history from other apps through Health Connect. " +
-            "Step only reads this data and never changes or adds anything there."
-    )
-    val (text, good) = when (health) {
-        HealthUiState.Loading -> "Checking Health Connect..." to false
-        HealthUiState.Unavailable -> "Health Connect is not available on this phone. You can skip this." to false
-        HealthUiState.UpdateRequired ->
-            "Update Health Connect from the Play Store to use this. You can also connect later in Settings." to false
-        HealthUiState.NotConnected -> null to false
-        is HealthUiState.Connected ->
-            (if (health.syncing) "Connected. Importing your history..." else "Connected. Your history is imported.") to true
+    Headline("Bring your past steps", "Import history from other apps through Health Connect. Step only reads it and never changes anything there.")
+    val note = when (health) {
+        HealthUiState.NotConnected -> null
+        HealthUiState.Loading -> "Checking Health Connect\u2026"
+        HealthUiState.Unavailable -> "Health Connect is not available on this phone."
+        HealthUiState.UpdateRequired -> "Update Health Connect from the Play Store to use this. You can connect later in Settings."
+        is HealthUiState.Connected -> if (health.syncing) "Connected. Importing your history\u2026" else "Connected. Your history is imported."
     }
-    if (text != null) {
+    if (note != null) {
+        val good = health is HealthUiState.Connected
         Surface(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = if (good) scheme.primaryContainer else scheme.surfaceContainerHigh,
-        ) {
-            Text(
-                text,
-                Modifier.padding(16.dp),
-                style = MaterialTheme.typography.titleSmall,
-                color = if (good) scheme.onPrimaryContainer else scheme.onSurface,
-            )
-        }
+            Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = if (good) scheme.primaryContainer else scheme.surfaceContainer,
+        ) { Text(note, Modifier.padding(horizontal = 20.dp, vertical = 16.dp), style = MaterialTheme.typography.titleSmall) }
     }
 }
 
 @Composable
-private fun HealthActions(health: HealthUiState, onConnect: () -> Unit, onNext: () -> Unit, onBack: () -> Unit) {
-    if (health == HealthUiState.NotConnected) {
-        Button(onClick = onConnect, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Connect Health Connect") }
-    }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f).height(52.dp)) { Text("Back") }
-        if (health is HealthUiState.Connected) {
-            Button(onClick = onNext, modifier = Modifier.weight(1f).height(52.dp)) { Text("Continue") }
-        } else {
-            FilledTonalButton(onClick = onNext, modifier = Modifier.weight(1f).height(52.dp)) { Text("Skip for now") }
-        }
-    }
-}
-
-@Composable
-private fun ProfileBody(profile: Profile, onChange: (Profile) -> Unit) {
-    Headline("About you")
-    Blurb("Height and weight make distance and calories more accurate. You can change them later.")
-    BodyStats(profile, onChange)
-    SexSelector(profile.sex, { onChange(profile.copy(sex = it)) })
-    Surface(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.card,
-    ) {
-        GoalControl(profile.dailyGoal, { onChange(profile.copy(dailyGoal = it)) }, Modifier.padding(14.dp))
-    }
-}
-
-@Composable
-private fun ProfileActions(onBack: () -> Unit, onFinish: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f).height(52.dp)) { Text("Back") }
-        Button(onClick = onFinish, modifier = Modifier.weight(1f).height(52.dp)) { Text("Start") }
-    }
+private fun ProfilePage(profile: Profile, onChange: (Profile) -> Unit) {
+    Headline("A little about you", "This makes distance and calories more accurate. You can change it later.")
+    BodyStats(profile, onChange, Modifier.padding(horizontal = 16.dp))
+    SexSelector(profile.sex, { onChange(profile.copy(sex = it)) }, Modifier.padding(horizontal = 16.dp))
+    GoalControl(profile) { onChange(profile.copy(dailyGoal = it)) }
 }

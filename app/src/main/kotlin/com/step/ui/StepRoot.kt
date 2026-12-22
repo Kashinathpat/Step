@@ -45,7 +45,11 @@ import com.step.ui.history.DayDetailViewModel
 import com.step.ui.history.HistoryContent
 import com.step.ui.history.HistoryViewModel
 import com.step.ui.onboarding.OnboardingContent
+import com.step.ui.settings.BackgroundGuidance
 import com.step.ui.settings.BackgroundSettingsLauncher
+import com.step.ui.settings.GuidanceAction
+import com.step.ui.settings.SettingsActions
+import com.step.ui.settings.SettingsState
 import com.step.ui.settings.SettingsContent
 import com.step.ui.settings.SettingsViewModel
 import com.step.ui.settings.SystemSettings
@@ -94,7 +98,9 @@ private fun OnboardingRoute(
     onFinished: () -> Unit,
 ) {
     var page by rememberSaveable { mutableIntStateOf(0) }
+    var finishing by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf(Profile()) }
+    BackHandler(enabled = page > 0) { page -= 1 }
     val scope = rememberCoroutineScope()
     val health = viewModel<HealthConnectViewModel>(factory = viewModelFactory {
         initializer { HealthConnectViewModel(container.healthSync, container.profiles) }
@@ -113,7 +119,8 @@ private fun OnboardingRoute(
         onNext = { page += 1 },
         onBack = { page -= 1 },
         onFinish = {
-            scope.launch {
+            if (!finishing) scope.launch {
+                finishing = true
                 container.profiles.save(profile)
                 container.profiles.markOnboarded()
                 onFinished()
@@ -187,7 +194,10 @@ private fun MainShell(
                 }
             }
         }
-        SettingsSheet(settingsOpen, { settingsOpen = false }) { padding -> SettingsRoute(container, padding) }
+        val settingsSnackbar = remember { SnackbarHostState() }
+        SettingsSheet(settingsOpen, { settingsOpen = false }, snackbar = settingsSnackbar) { padding ->
+            SettingsRoute(container, padding, settingsSnackbar)
+        }
     }
 }
 
@@ -334,14 +344,15 @@ private fun WalkDetailRoute(container: AppContainer, id: Long, padding: PaddingV
 }
 
 @Composable
-private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
+private fun SettingsRoute(container: AppContainer, padding: PaddingValues, snackbar: SnackbarHostState) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val viewModel = viewModel<SettingsViewModel>(factory = viewModelFactory {
         initializer { SettingsViewModel(container.profiles, container.strideCalibration) }
     })
     val health = viewModel<HealthConnectViewModel>(factory = viewModelFactory {
         initializer { HealthConnectViewModel(container.healthSync, container.profiles) }
     })
-    val context = LocalContext.current
     val miui = viewModel<MiuiViewModel>(factory = viewModelFactory {
         initializer { MiuiViewModel(container.miuiSync, container.profiles) }
     })
@@ -350,6 +361,8 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
         health.refresh()
         miui.refresh()
     }
+    var batteryFree by remember { mutableStateOf(BackgroundGuidance.batteryUnrestricted(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { batteryFree = BackgroundGuidance.batteryUnrestricted(context) }
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val calibration by viewModel.calibrationInfo.collectAsStateWithLifecycle()
     val miuiState by miui.state.collectAsStateWithLifecycle()
@@ -358,32 +371,37 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
     val stepNotification by viewModel.stepNotification.collectAsStateWithLifecycle()
     val autoPause by viewModel.autoPause.collectAsStateWithLifecycle()
     val healthState by health.state.collectAsStateWithLifecycle()
-    profile?.let {
-        SettingsContent(
-            appearance = appearance,
-            onAppearanceChange = viewModel::setAppearance,
-            widgetOptions = widgetOptions,
-            onWidgetOptionsChange = viewModel::setWidgetOptions,
-            stepNotification = stepNotification,
-            onStepNotificationChange = viewModel::setStepNotification,
-            autoPause = autoPause,
-            onAutoPauseChange = viewModel::setAutoPause,
-            profile = it,
-            onChange = viewModel::update,
-            calibration = calibration,
-            onResetCalibration = viewModel::resetCalibration,
-            health = healthState,
+    val finished by viewModel.finishedSetup.collectAsStateWithLifecycle()
+    val saved = profile ?: return
+    SettingsContent(
+        state = SettingsState(
+            saved, appearance, stepNotification, widgetOptions, autoPause, calibration, healthState, miuiState,
+            guidance = BackgroundGuidance.steps(Build.MANUFACTURER),
+            finished = if (batteryFree) finished + GuidanceAction.BATTERY else finished - GuidanceAction.BATTERY,
+        ),
+        actions = SettingsActions(
+            onProfile = viewModel::update,
+            onAppearance = viewModel::setAppearance,
+            onStepNotification = viewModel::setStepNotification,
+            onWidgetOptions = viewModel::setWidgetOptions,
+            onAutoPause = viewModel::setAutoPause,
+            onResetCalibration = {
+                scope.launch {
+                    val before = viewModel.resetCalibration()
+                    val result = snackbar.showSnackbar("Stride calibration reset", "Undo", duration = SnackbarDuration.Long)
+                    if (result == SnackbarResult.ActionPerformed) viewModel.restoreCalibration(before)
+                }
+            },
             onConnectHealth = { launcher.launch(HealthPermissions.ALL) },
             onSyncHealth = { health.syncNow() },
             onReimportHealth = { health.syncNow(full = true) },
-            miui = miuiState,
             onReimportMiui = { miui.syncNow(full = true) },
-            manufacturer = Build.MANUFACTURER,
-            onOpenBackgroundSetting = { BackgroundSettingsLauncher.open(context, it) },
-            contentPadding = padding,
-            modifier = Modifier.fillMaxSize(),
-        )
-    }
+            onOpenGuidance = { BackgroundSettingsLauncher.open(context, it) },
+            onFinishGuidance = viewModel::setSetupFinished,
+        ),
+        contentPadding = padding,
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 @Composable

@@ -10,7 +10,7 @@ import com.step.data.StepDatabase
 import com.step.data.WalkRepository
 import com.step.data.WalkSessionEntity
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.domain.Profile
 import com.step.domain.TrackPoint
 import com.step.tracking.FakeStepSensorSource
@@ -40,17 +40,12 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class WalkViewModelTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private lateinit var db: StepDatabase
     private lateinit var profiles: ProfileRepository
     private lateinit var walks: WalkRepository
@@ -63,7 +58,7 @@ class WalkViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        profiles = tempProfileRepository(folder.root)
+        profiles = memoryProfileRepository()
         walks = WalkRepository(db.walkDao())
         recorderScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         recorder = WalkRecorder(FakeLocationSource(), FakeStepSensorSource(), walks, profiles, StrideCalibrationUpdater(walks, profiles), recorderScope)

@@ -6,7 +6,7 @@ import app.cash.turbine.test
 import com.step.data.ProfileRepository
 import com.step.data.StepDatabase
 import com.step.data.inMemoryDb
-import com.step.data.tempProfileRepository
+import com.step.data.memoryProfileRepository
 import com.step.domain.StepInterval
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -15,18 +15,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.time.LocalDate
 import java.time.ZoneId
 
 @RunWith(AndroidJUnit4::class)
 class MiuiStepSyncTest {
-    @get:Rule
-    val folder = TemporaryFolder()
-
     private val zone = ZoneId.of("UTC")
     private val today = LocalDate.of(2026, 3, 11)
     private val now = today.atTime(12, 30).atZone(zone).toInstant().toEpochMilli()
@@ -42,7 +37,7 @@ class MiuiStepSyncTest {
     @Before
     fun setUp() {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        profiles = tempProfileRepository(folder.root)
+        profiles = memoryProfileRepository()
         source = FakeMiuiStepSource()
         sync = MiuiStepSync(source, db.miuiDao(), profiles, { zone }, { now })
     }
