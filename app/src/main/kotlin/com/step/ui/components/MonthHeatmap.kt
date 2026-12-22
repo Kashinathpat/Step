@@ -67,9 +67,9 @@ fun MonthHeatmap(
                         val alpha = MonthGrid.heatAlpha(day.stats.steps, goal)
                         val met = alpha == 1f
                         val fill = when {
-                            alpha == null -> scheme.surfaceContainer
+                            alpha == null -> scheme.surfaceContainerHigh
                             met -> scheme.primary
-                            else -> scheme.primary.copy(alpha = alpha).compositeOver(scheme.surfaceContainer)
+                            else -> scheme.primary.copy(alpha = alpha).compositeOver(scheme.surfaceContainerHigh)
                         }
                         val scale by animateFloatAsState(if (index == selected) 1.08f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "cell")
                         Surface(

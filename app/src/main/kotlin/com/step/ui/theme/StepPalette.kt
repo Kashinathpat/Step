@@ -7,8 +7,8 @@ import androidx.compose.ui.graphics.Color
 import com.step.domain.Accent
 
 data class StepExtraColors(
+    val accentMid: Color,
     val primarySoft: Color,
-    val tertiarySoft: Color,
     val glass: Color,
     val waveBase1: Color,
     val waveBase2: Color,
@@ -16,158 +16,141 @@ data class StepExtraColors(
     val waveOverflow2: Color,
 )
 
-private data class AccentSpec(
-    val primary: Color,
-    val onPrimary: Color,
-    val primaryContainer: Color,
-    val onPrimaryContainer: Color,
-    val tertiary: Color? = null,
-    val tertiaryContainer: Color? = null,
-    val onTertiaryContainer: Color? = null,
-    val waveBase1: Color,
-    val waveBase2: Color,
-    val waveOverflow1: Color? = null,
-    val waveOverflow2: Color? = null,
+private class Tokens(
+    val background: Long,
+    val containerLow: Long,
+    val container: Long,
+    val containerHigh: Long,
+    val containerHighest: Long,
+    val primary: Long,
+    val onPrimary: Long,
+    val primaryContainer: Long,
+    val onPrimaryContainer: Long,
+    val secondaryContainer: Long,
+    val onSecondaryContainer: Long,
+    val tertiary: Long,
+    val onTertiary: Long,
+    val tertiaryContainer: Long,
+    val onTertiaryContainer: Long,
+    val onSurface: Long,
+    val onSurfaceVariant: Long,
+    val outline: Long,
+    val outlineVariant: Long,
+    val error: Long,
+    val onError: Long,
+    val errorContainer: Long,
+    val onErrorContainer: Long,
+    val inverseSurface: Long,
+    val inverseOnSurface: Long,
+    val inversePrimary: Long,
+    val accentMid: Long,
 )
 
-private fun rgba(r: Int, g: Int, b: Int, a: Float) = Color(r / 255f, g / 255f, b / 255f, a)
-
 object StepPalettes {
-    private val LightBackground = Color(0xFFF6F5EE)
-    private val LightCard = Color(0xFFFFFFFF)
-    private val LightContainer = Color(0xFFECEBE0)
-    private val LightContainerHigh = Color(0xFFE3E2D5)
-    private val LightContainerHighest = Color(0xFFDAD9CA)
-    private val LightOnSurface = Color(0xFF161813)
-    private val LightOnSurfaceVariant = Color(0xFF5C6255)
-
-    private val DarkBackground = Color(0xFF10120E)
-    private val DarkCard = Color(0xFF191C16)
-    private val DarkContainer = Color(0xFF22261E)
-    private val DarkContainerHigh = Color(0xFF2B3026)
-    private val DarkContainerHighest = Color(0xFF353B2E)
-    private val DarkOnSurface = Color(0xFFF0F2E9)
-    private val DarkOnSurfaceVariant = Color(0xFF9BA392)
-
-    private val lightOverflow1 = rgba(0, 168, 168, 0.34f)
-    private val lightOverflow2 = rgba(0, 128, 128, 0.24f)
-    private val darkOverflow1 = rgba(82, 220, 217, 0.28f)
-    private val darkOverflow2 = rgba(45, 212, 191, 0.20f)
-
-    private fun light(accent: Accent) = when (accent) {
-        Accent.SAGE -> AccentSpec(
-            Color(0xFF286B43), Color(0xFFFFFFFF), Color(0xFFACEFC2), Color(0xFF00210E),
-            waveBase1 = rgba(74, 184, 118, 0.30f), waveBase2 = rgba(40, 107, 67, 0.22f),
-        )
-        Accent.TEAL -> AccentSpec(
-            Color(0xFF006878), Color(0xFFFFFFFF), Color(0xFFA4EEFF), Color(0xFF001F25),
-            tertiary = Color(0xFF5B5799), tertiaryContainer = Color(0xFFE3DFFF), onTertiaryContainer = Color(0xFF171252),
-            waveBase1 = rgba(20, 168, 192, 0.28f), waveBase2 = rgba(0, 104, 120, 0.22f),
-            waveOverflow1 = rgba(124, 114, 218, 0.30f), waveOverflow2 = rgba(91, 87, 153, 0.22f),
-        )
-        Accent.TERRACOTTA -> AccentSpec(
-            Color(0xFFA6411C), Color(0xFFFFFFFF), Color(0xFFFFDBD0), Color(0xFF3A0B00),
-            waveBase1 = rgba(235, 118, 72, 0.30f), waveBase2 = rgba(166, 65, 28, 0.22f),
-        )
-        else -> AccentSpec(
-            Color(0xFF4A6800), Color(0xFFFFFFFF), Color(0xFFCBEB7B), Color(0xFF141F00),
-            waveBase1 = rgba(154, 205, 50, 0.34f), waveBase2 = rgba(74, 104, 0, 0.24f),
-        )
-    }
-
-    private fun dark(accent: Accent) = when (accent) {
-        Accent.SAGE -> AccentSpec(
-            Color(0xFF8DD7A6), Color(0xFF00391B), Color(0xFF06522C), Color(0xFFACEFC2),
-            waveBase1 = rgba(141, 215, 166, 0.22f), waveBase2 = rgba(56, 152, 95, 0.24f),
-        )
-        Accent.TEAL -> AccentSpec(
-            Color(0xFF5CD5EB), Color(0xFF00363F), Color(0xFF004E5B), Color(0xFFA4EEFF),
-            tertiary = Color(0xFFC4C0FF), tertiaryContainer = Color(0xFF433F7F), onTertiaryContainer = Color(0xFFE3DFFF),
-            waveBase1 = rgba(92, 213, 235, 0.22f), waveBase2 = rgba(0, 134, 156, 0.24f),
-            waveOverflow1 = rgba(196, 192, 255, 0.26f), waveOverflow2 = rgba(130, 124, 214, 0.22f),
-        )
-        Accent.TERRACOTTA -> AccentSpec(
-            Color(0xFFFFB59C), Color(0xFF5D1900), Color(0xFF852C09), Color(0xFFFFDBD0),
-            waveBase1 = rgba(255, 181, 156, 0.22f), waveBase2 = rgba(194, 82, 42, 0.24f),
-        )
-        else -> AccentSpec(
-            Color(0xFFB5DF52), Color(0xFF253600), Color(0xFF374E00), Color(0xFFD1F280),
-            waveBase1 = rgba(181, 223, 82, 0.22f), waveBase2 = rgba(130, 178, 30, 0.26f),
-        )
-    }
-
     fun scheme(accent: Accent, dark: Boolean): ColorScheme {
-        val a = if (dark) dark(accent) else light(accent)
-        return if (dark) {
-            darkColorScheme(
-                primary = a.primary, onPrimary = a.onPrimary,
-                primaryContainer = a.primaryContainer, onPrimaryContainer = a.onPrimaryContainer,
-                secondary = Color(0xFFC0CBAC), onSecondary = Color(0xFF2A3320),
-                secondaryContainer = Color(0xFF414A33), onSecondaryContainer = Color(0xFFDCE7C7),
-                tertiary = a.tertiary ?: Color(0xFF52DCD9), onTertiary = Color(0xFF003737),
-                tertiaryContainer = a.tertiaryContainer ?: Color(0xFF004F4F),
-                onTertiaryContainer = a.onTertiaryContainer ?: Color(0xFFA4F0EE),
-                error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-                errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
-                background = DarkBackground, onBackground = DarkOnSurface,
-                surface = DarkBackground, onSurface = DarkOnSurface,
-                surfaceVariant = DarkContainer, onSurfaceVariant = DarkOnSurfaceVariant,
-                surfaceTint = a.primary,
-                inverseSurface = DarkOnSurface, inverseOnSurface = DarkBackground, inversePrimary = a.primaryContainer,
-                outline = DarkOnSurface.copy(alpha = 0.18f), outlineVariant = DarkOnSurface.copy(alpha = 0.09f),
-                surfaceBright = DarkContainerHigh, surfaceDim = DarkBackground,
-                surfaceContainerLowest = DarkCard, surfaceContainerLow = DarkCard,
-                surfaceContainer = DarkContainer, surfaceContainerHigh = DarkContainerHigh,
-                surfaceContainerHighest = DarkContainerHighest,
-            )
-        } else {
-            lightColorScheme(
-                primary = a.primary, onPrimary = a.onPrimary,
-                primaryContainer = a.primaryContainer, onPrimaryContainer = a.onPrimaryContainer,
-                secondary = Color(0xFF586249), onSecondary = Color(0xFFFFFFFF),
-                secondaryContainer = Color(0xFFDCE7C7), onSecondaryContainer = Color(0xFF161E0B),
-                tertiary = a.tertiary ?: Color(0xFF006A6A), onTertiary = Color(0xFFFFFFFF),
-                tertiaryContainer = a.tertiaryContainer ?: Color(0xFFA4F0EE),
-                onTertiaryContainer = a.onTertiaryContainer ?: Color(0xFF002020),
-                error = Color(0xFFBA1A1A), onError = Color(0xFFFFFFFF),
-                errorContainer = Color(0xFFFFDAD6), onErrorContainer = Color(0xFF410002),
-                background = LightBackground, onBackground = LightOnSurface,
-                surface = LightBackground, onSurface = LightOnSurface,
-                surfaceVariant = LightContainer, onSurfaceVariant = LightOnSurfaceVariant,
-                surfaceTint = a.primary,
-                inverseSurface = LightOnSurface, inverseOnSurface = LightBackground, inversePrimary = a.primaryContainer,
-                outline = LightOnSurface.copy(alpha = 0.18f), outlineVariant = LightOnSurface.copy(alpha = 0.10f),
-                surfaceBright = LightCard, surfaceDim = LightContainerHigh,
-                surfaceContainerLowest = LightCard, surfaceContainerLow = LightCard,
-                surfaceContainer = LightContainer, surfaceContainerHigh = LightContainerHigh,
-                surfaceContainerHighest = LightContainerHighest,
-            )
-        }
+        val t = tokens(accent, dark)
+        val base = if (dark) darkColorScheme() else lightColorScheme()
+        return base.copy(
+            primary = Color(t.primary), onPrimary = Color(t.onPrimary),
+            primaryContainer = Color(t.primaryContainer), onPrimaryContainer = Color(t.onPrimaryContainer),
+            secondary = Color(t.onSurfaceVariant), onSecondary = Color(t.background),
+            secondaryContainer = Color(t.secondaryContainer), onSecondaryContainer = Color(t.onSecondaryContainer),
+            tertiary = Color(t.tertiary), onTertiary = Color(t.onTertiary),
+            tertiaryContainer = Color(t.tertiaryContainer), onTertiaryContainer = Color(t.onTertiaryContainer),
+            error = Color(t.error), onError = Color(t.onError),
+            errorContainer = Color(t.errorContainer), onErrorContainer = Color(t.onErrorContainer),
+            background = Color(t.background), onBackground = Color(t.onSurface),
+            surface = Color(t.background), onSurface = Color(t.onSurface),
+            surfaceVariant = Color(t.containerHigh), onSurfaceVariant = Color(t.onSurfaceVariant),
+            surfaceTint = Color(t.primary),
+            inverseSurface = Color(t.inverseSurface), inverseOnSurface = Color(t.inverseOnSurface),
+            inversePrimary = Color(t.inversePrimary),
+            outline = Color(t.outline), outlineVariant = Color(t.outlineVariant),
+            surfaceBright = Color(if (dark) t.containerHighest else t.background),
+            surfaceDim = Color(if (dark) t.background else t.containerHighest),
+            surfaceContainerLowest = Color(t.background), surfaceContainerLow = Color(t.containerLow),
+            surfaceContainer = Color(t.container), surfaceContainerHigh = Color(t.containerHigh),
+            surfaceContainerHighest = Color(t.containerHighest),
+        )
     }
 
     fun extras(accent: Accent, dark: Boolean): StepExtraColors {
-        val a = if (dark) dark(accent) else light(accent)
-        val scheme = scheme(accent, dark)
+        val t = tokens(accent, dark)
+        val primary = Color(t.primary)
+        val tertiary = Color(t.tertiary)
         return StepExtraColors(
-            primarySoft = a.primary.copy(alpha = if (dark) 0.14f else 0.12f),
-            tertiarySoft = scheme.tertiary.copy(alpha = if (dark) 0.15f else 0.13f),
-            glass = scheme.surfaceContainerLowest.copy(alpha = 0.86f),
-            waveBase1 = a.waveBase1,
-            waveBase2 = a.waveBase2,
-            waveOverflow1 = a.waveOverflow1 ?: if (dark) darkOverflow1 else lightOverflow1,
-            waveOverflow2 = a.waveOverflow2 ?: if (dark) darkOverflow2 else lightOverflow2,
+            accentMid = Color(t.accentMid),
+            primarySoft = primary.copy(alpha = if (dark) 0.14f else 0.12f),
+            glass = Color(t.background).copy(alpha = 0.86f),
+            waveBase1 = primary.copy(alpha = if (dark) 0.22f else 0.32f),
+            waveBase2 = primary.copy(alpha = if (dark) 0.26f else 0.22f),
+            waveOverflow1 = tertiary.copy(alpha = if (dark) 0.28f else 0.32f),
+            waveOverflow2 = tertiary.copy(alpha = if (dark) 0.20f else 0.22f),
         )
     }
 
-    fun extrasFrom(scheme: ColorScheme, dark: Boolean): StepExtraColors = StepExtraColors(
-        primarySoft = scheme.primary.copy(alpha = if (dark) 0.14f else 0.12f),
-        tertiarySoft = scheme.tertiary.copy(alpha = if (dark) 0.15f else 0.13f),
-        glass = scheme.surfaceContainerLowest.copy(alpha = 0.86f),
-        waveBase1 = scheme.primary.copy(alpha = if (dark) 0.22f else 0.32f),
-        waveBase2 = scheme.primary.copy(alpha = if (dark) 0.26f else 0.22f),
-        waveOverflow1 = scheme.tertiary.copy(alpha = if (dark) 0.28f else 0.32f),
-        waveOverflow2 = scheme.tertiary.copy(alpha = if (dark) 0.20f else 0.22f),
+    private fun tokens(accent: Accent, dark: Boolean): Tokens = when (accent) {
+        Accent.OLIVE -> if (dark) OliveDark else OliveLight
+        Accent.FOREST -> if (dark) ForestDark else ForestLight
+        Accent.OCEAN -> if (dark) OceanDark else OceanLight
+        Accent.CLAY -> if (dark) ClayDark else ClayLight
+    }
+
+    private val OliveLight = Tokens(
+        0xFFF7FDF0, 0xFFF2F7EB, 0xFFECF1E5, 0xFFE2E7DB, 0xFFD7DCD0, 0xFF476200, 0xFFFFFFFF,
+        0xFFC3F26C, 0xFF162400, 0xFFDAE7C7, 0xFF192309, 0xFF19636A, 0xFFFFFFFF, 0xFFA8EEF6,
+        0xFF002429, 0xFF191D14, 0xFF484D40, 0xFF6E7466, 0xFFC2C9BA, 0xFFB12C28, 0xFFFFFFFF,
+        0xFFFFDAD5, 0xFF4C0000, 0xFF2A2D24, 0xFFEDF3E6, 0xFFADDB54, 0xFF8DB92B,
+    )
+
+    private val OliveDark = Tokens(
+        0xFF11140C, 0xFF191D14, 0xFF1F231A, 0xFF2A2D24, 0xFF373B31, 0xFFADDB54, 0xFF213100,
+        0xFF374E00, 0xFFC8F872, 0xFF404A30, 0xFFDAE7C7, 0xFF92D7DF, 0xFF003237, 0xFF014F56,
+        0xFFAEF4FC, 0xFFE2E7DB, 0xFFC2C9BA, 0xFF8D9384, 0xFF484D40, 0xFFFDB5AB, 0xFF6A0003,
+        0xFF93000C, 0xFFFFDAD5, 0xFFDFE4D8, 0xFF252920, 0xFF476200, 0xFF577700,
+    )
+
+    private val ForestLight = Tokens(
+        0xFFF2FEF5, 0xFFECF8EF, 0xFFE7F2E9, 0xFFDDE8DF, 0xFFD2DDD4, 0xFF026833, 0xFFFFFFFF,
+        0xFF8AF9AB, 0xFF00260B, 0xFFCCEAD2, 0xFF0B2413, 0xFF206173, 0xFFFFFFFF, 0xFFB3EBFE,
+        0xFF00242F, 0xFF151D17, 0xFF424E45, 0xFF68756B, 0xFFBCCABF, 0xFFB12C28, 0xFFFFFFFF,
+        0xFFFFDAD5, 0xFF4C0000, 0xFF252E27, 0xFFE8F4EB, 0xFF72E295, 0xFF4FC076,
+    )
+
+    private val ForestDark = Tokens(
+        0xFF0D150F, 0xFF151D17, 0xFF1B241D, 0xFF252E27, 0xFF323B34, 0xFF72E295, 0xFF003415,
+        0xFF005226, 0xFF93FFB2, 0xFF334C39, 0xFFCCEAD2, 0xFF96D6EA, 0xFF00313D, 0xFF034E5F,
+        0xFFC3EFFE, 0xFFDDE8DF, 0xFFBCCABF, 0xFF879489, 0xFF424E45, 0xFFFDB5AB, 0xFF6A0003,
+        0xFF93000C, 0xFFFFDAD5, 0xFFDAE5DC, 0xFF212A23, 0xFF026833, 0xFF007E3E,
+    )
+
+    private val OceanLight = Tokens(
+        0xFFF7FBFD, 0xFFEAF7FE, 0xFFE4F1F8, 0xFFDAE7EE, 0xFFCFDCE3, 0xFF00617F, 0xFFFFFFFF,
+        0xFFBDE9FE, 0xFF002333, 0xFFC3E8F9, 0xFF012330, 0xFF735500, 0xFFFFFFFF, 0xFFFFDF9B,
+        0xFF2D1D00, 0xFF131D22, 0xFF3F4E54, 0xFF65747C, 0xFFB8C9D1, 0xFFB12C28, 0xFFFFFFFF,
+        0xFFFFDAD5, 0xFF4C0000, 0xFF232E33, 0xFFE5F3F9, 0xFF7DD7FE, 0xFF32B8E9,
+    )
+
+    private val OceanDark = Tokens(
+        0xFF0B1519, 0xFF131D22, 0xFF192328, 0xFF232E33, 0xFF303B40, 0xFF7DD7FE, 0xFF003042,
+        0xFF004D66, 0xFFCBEDFE, 0xFF2A4B59, 0xFFC3E8F9, 0xFFEAC87F, 0xFF3B2900, 0xFF5C4300,
+        0xFFFFE5B2, 0xFFDAE7EE, 0xFFB8C9D1, 0xFF83939B, 0xFF3F4E54, 0xFFFDB5AB, 0xFF6A0003,
+        0xFF93000C, 0xFFFFDAD5, 0xFFD7E5EB, 0xFF1F292E, 0xFF00617F, 0xFF047699,
+    )
+
+    private val ClayLight = Tokens(
+        0xFFFEFAF8, 0xFFFEF3EE, 0xFFFAEDE7, 0xFFF0E3DD, 0xFFE5D7D1, 0xFF9A3C00, 0xFFFFFFFF,
+        0xFFFEDBCC, 0xFF400F00, 0xFFFFDBCC, 0xFF32190D, 0xFF615B12, 0xFFFFFFFF, 0xFFEAE69F,
+        0xFF242000, 0xFF231915, 0xFF574842, 0xFF7E6F68, 0xFFD4C3BC, 0xFFB12C28, 0xFFFFFFFF,
+        0xFFFFDAD5, 0xFF4C0000, 0xFF342A26, 0xFFFCEEE8, 0xFFFEBEA1, 0xFFFD8D58,
+    )
+
+    private val ClayDark = Tokens(
+        0xFF1A110D, 0xFF231915, 0xFF29201B, 0xFF342A26, 0xFF413732, 0xFFFEBEA1, 0xFF531900,
+        0xFF7C2E00, 0xFFFFE2D6, 0xFF5D4033, 0xFFFFDBCC, 0xFFD3CF89, 0xFF312D00, 0xFF4D4800,
+        0xFFF0EBA5, 0xFFF0E3DD, 0xFFD4C3BC, 0xFF9E8D86, 0xFF574842, 0xFFFDB5AB, 0xFF6A0003,
+        0xFF93000C, 0xFFFFDAD5, 0xFFEDE0DA, 0xFF302621, 0xFF9A3C00, 0xFFBA4A00,
     )
 }
 
-val ColorScheme.card: Color get() = surfaceContainerLowest
+val ColorScheme.card: Color get() = surfaceContainer

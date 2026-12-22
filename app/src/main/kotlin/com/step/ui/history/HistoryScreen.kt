@@ -53,7 +53,7 @@ import com.step.ui.components.DailyBars
 import com.step.ui.components.MonthHeatmap
 import com.step.ui.components.MorphCard
 import com.step.ui.components.RoundIconButton
-import com.step.ui.components.SlidingSegmented
+import com.step.ui.components.SegmentedButtons
 import com.step.ui.components.rememberTick
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -91,7 +91,7 @@ fun HistoryContent(
             .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        SlidingSegmented(
+        SegmentedButtons(
             options = listOf("Week", "Month"),
             selected = state.period.ordinal,
             onSelect = { onPeriodChange(Period.entries[it]) },
@@ -168,7 +168,7 @@ private fun TotalTile(label: String, value: String, unit: String, average: Strin
         }
         Text(
             average,
-            Modifier.padding(top = 6.dp).background(scheme.surfaceContainer, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
+            Modifier.padding(top = 6.dp).background(scheme.surfaceContainerHigh, CircleShape).padding(horizontal = 8.dp, vertical = 3.dp),
             style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
         )
@@ -254,7 +254,7 @@ private fun ChartCard(state: HistoryState, onOpenDay: (LocalDate) -> Unit) {
                     Surface(
                         onClick = { tick(); heatmap = !heatmap },
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
                         Text(
                             if (heatmap) "Bars" else "Heatmap",

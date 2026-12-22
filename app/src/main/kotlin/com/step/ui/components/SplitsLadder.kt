@@ -116,14 +116,14 @@ private fun SplitRow(split: Split, fraction: Float, isFastest: Boolean, selected
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) scheme.surfaceContainer else Color.Transparent)
+            .background(if (selected) scheme.surfaceContainerHigh else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(label, Modifier.width(56.dp), style = MaterialTheme.typography.labelLarge)
-        Box(Modifier.weight(1f).height(18.dp).clip(CircleShape).background(scheme.surfaceContainer)) {
+        Box(Modifier.weight(1f).height(18.dp).clip(CircleShape).background(scheme.surfaceContainerHigh)) {
             val fill = Modifier.fillMaxWidth(width.coerceIn(0.05f, 1f)).fillMaxHeight().clip(CircleShape)
             if (split.complete) {
                 Box(fill.background(if (isFastest) scheme.tertiary else scheme.primary))

@@ -1,11 +1,14 @@
 package com.step.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,7 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -36,50 +42,44 @@ import com.step.ui.theme.card
 import kotlin.math.roundToInt
 
 @Composable
-fun SlidingSegmented(
+fun SegmentedButtons(
     options: List<String>,
     selected: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val tick = rememberTick()
-    val scheme = MaterialTheme.colorScheme
-    val position by animateFloatAsState(selected.toFloat(), MaterialTheme.motionScheme.defaultSpatialSpec(), label = "thumb")
-    Box(modifier.fillMaxWidth().clip(CircleShape).background(scheme.surfaceContainer).padding(4.dp)) {
-        BoxWithConstraints(Modifier.matchParentSize()) {
-            val itemWidth = maxWidth / options.size
-            val itemWidthPx = with(LocalDensity.current) { itemWidth.toPx() }
-            Box(
-                Modifier
-                    .offset { IntOffset((itemWidthPx * position).roundToInt(), 0) }
-                    .width(itemWidth)
-                    .fillMaxHeight()
-                    .shadow(2.dp, CircleShape)
-                    .background(scheme.card, CircleShape)
-            )
-        }
-        Row(Modifier.fillMaxWidth()) {
-            options.forEachIndexed { index, label ->
-                val color by animateColorAsState(
-                    if (index == selected) scheme.onSurface else scheme.onSurfaceVariant,
-                    MaterialTheme.motionScheme.defaultEffectsSpec(),
-                    label = "segment",
-                )
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(34.dp)
-                        .clip(CircleShape)
-                        .selectable(selected = index == selected, role = Role.Tab, onClick = {
-                            if (index != selected) tick()
-                            onSelect(index)
-                        }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(label, color = color, style = MaterialTheme.typography.labelLarge)
-                }
+    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        options.forEachIndexed { index, label ->
+            Segment(label, index == selected, index == 0, index == options.lastIndex) {
+                if (index != selected) tick()
+                onSelect(index)
             }
         }
+    }
+}
+
+@Composable
+private fun RowScope.Segment(label: String, selected: Boolean, first: Boolean, last: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+    val corners = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val weight by animateFloatAsState(if (selected) 1.3f else 1f, spatial, label = "segmentWeight")
+    val start by animateDpAsState(if (selected || first) 24.dp else 8.dp, corners, label = "segmentStart")
+    val end by animateDpAsState(if (selected || last) 24.dp else 8.dp, corners, label = "segmentEnd")
+    val container by animateColorAsState(if (selected) scheme.primary else scheme.surfaceContainerHigh, effects, label = "segmentContainer")
+    val content by animateColorAsState(if (selected) scheme.onPrimary else scheme.onSurface, effects, label = "segmentContent")
+    Box(
+        Modifier
+            .weight(weight)
+            .height(48.dp)
+            .clip(RoundedCornerShape(start.coerceAtLeast(0.dp), end.coerceAtLeast(0.dp), end.coerceAtLeast(0.dp), start.coerceAtLeast(0.dp)))
+            .background(container)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, color = content, style = MaterialTheme.typography.labelLarge, maxLines = 1)
     }
 }
 
@@ -98,7 +98,7 @@ fun RoundIconButton(
         modifier = modifier.size(size),
         enabled = enabled,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = description, modifier = Modifier.size(size * 0.5f).alpha(if (enabled) 1f else 0.38f))

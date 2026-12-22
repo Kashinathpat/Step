@@ -1,8 +1,9 @@
 package com.step.ui.shell
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,26 +33,26 @@ class ShellTest {
     val rule = createComposeRule()
 
     @Test
-    fun dockShowsAllThreeTabsWithTheCurrentOneSelected() {
-        rule.setContent { StepTheme { FloatingDock(Tab.History, {}) } }
+    fun navBarShowsAllThreeTabsWithTheCurrentOneSelected() {
+        rule.setContent { StepTheme { StepNavBar(Tab.History, {}) } }
         rule.onNodeWithText("Today").assertIsNotSelected()
         rule.onNodeWithText("History").assertIsSelected()
         rule.onNodeWithText("Walk").assertIsNotSelected()
     }
 
     @Test
-    fun dockReportsTheTappedTab() {
+    fun navBarReportsTheTappedTab() {
         val taps = mutableListOf<Tab>()
-        rule.setContent { StepTheme { FloatingDock(Tab.Today, { taps += it }) } }
+        rule.setContent { StepTheme { StepNavBar(Tab.Today, { taps += it }) } }
         rule.onNodeWithText("Walk").performClick()
         rule.onNodeWithText("History").performClick()
         assertEquals(listOf(Tab.Walk, Tab.History), taps)
     }
 
     @Test
-    fun dockSelectionFollowsState() {
+    fun navBarSelectionFollowsState() {
         var tab by mutableStateOf(Tab.Today)
-        rule.setContent { StepTheme { FloatingDock(tab, { tab = it }) } }
+        rule.setContent { StepTheme { StepNavBar(tab, { tab = it }) } }
         rule.onNodeWithText("Walk").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Walk").assertIsSelected()
@@ -96,20 +97,11 @@ class ShellTest {
     }
 
     @Test
-    fun shellShowsTitleDockAndContentWithRoomForTheDock() {
-        var bottom = 0.dp
-        rule.setContent {
-            StepTheme {
-                StepShell(Tab.Today, {}, "Today", {}, null, {}) { padding: PaddingValues ->
-                    bottom = padding.calculateBottomPadding()
-                    Box { Text("page content") }
-                }
-            }
-        }
+    fun shellShowsTitleNavBarAndContent() {
+        rule.setContent { StepTheme { StepShell(Tab.Today, {}, "Today", {}, null, {}) { Text("page content") } } }
         rule.onNodeWithText("page content").assertIsDisplayed()
         rule.onNodeWithContentDescription("Settings").assertIsDisplayed()
         rule.onNodeWithText("Walk").assertIsDisplayed()
-        assertTrue(bottom >= 118.dp)
     }
 
     @Test
@@ -155,5 +147,33 @@ class ShellTest {
     fun walkBannerTextShowsDistanceAndTime() {
         val snapshot = WalkSnapshot(2_340.0, 1_612_000, null, 0, emptyList(), listOf(SpeedPoint(100.0, 5.0)))
         assertEquals("2.34 km \u00B7 26:52", walkBannerText(WalkState.Active(snapshot, 0, true, 0)))
+    }
+
+    @Test
+    fun contentGetsMoreRoomWhileTheWalkBannerShows() {
+        var banner by mutableStateOf<String?>(null)
+        var bottom = 0.dp
+        rule.setContent {
+            StepTheme { StepShell(Tab.Today, {}, "Today", {}, banner, {}) { bottom = it.calculateBottomPadding() } }
+        }
+        rule.waitForIdle()
+        val resting = bottom
+        banner = "2.34 km"
+        rule.waitForIdle()
+        assertTrue(bottom > resting)
+    }
+
+    @Test
+    fun snackbarShowsAboveTheNavBarWithItsAction() {
+        val host = SnackbarHostState()
+        var result: SnackbarResult? = null
+        rule.setContent {
+            StepTheme { StepShell(Tab.Walk, {}, "Walk", {}, null, {}, snackbar = host) { } }
+            LaunchedEffect(Unit) { result = host.showSnackbar("Walk deleted", "Undo") }
+        }
+        rule.onNodeWithText("Walk deleted").assertIsDisplayed()
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        assertEquals(SnackbarResult.ActionPerformed, result)
     }
 }

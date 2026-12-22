@@ -34,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class NotificationArtTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
-    private val palette = WidgetPalettes.resolve(context, Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true)
+    private val palette = WidgetPalettes.resolve(Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true)
     private val density = 2f
 
     @Test
@@ -152,7 +152,7 @@ class StepNotificationBuilderTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val builder = StepNotificationBuilder(context)
     private val appearance = Appearance(ThemeMode.DARK, Accent.OLIVE)
-    private val palette = WidgetPalettes.resolve(context, appearance, systemNight = true)
+    private val palette = WidgetPalettes.resolve(appearance, systemNight = true)
     private val hourly = List(24) { if (it == 18) 1_120 else if (it == 7) 560 else 0 }
     private val data = TodaySummary(6_407, 10_000, 4_340.0, 224.4, 3_480_000, hourly)
     private val goalMet = TodaySummary(10_000, 10_000, 6_770.0, 350.0, 5_400_000, hourly)

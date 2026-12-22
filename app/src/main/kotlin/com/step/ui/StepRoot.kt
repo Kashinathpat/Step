@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.Lifecycle
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
@@ -51,7 +52,6 @@ import com.step.ui.components.BottomSheetOverlay
 import com.step.ui.shell.SettingsSheet
 import com.step.ui.shell.StepShell
 import com.step.ui.shell.Tab
-import com.step.ui.theme.wallpaperColorsAvailable
 import com.step.ui.today.TodayContent
 import com.step.ui.today.TodayViewModel
 import com.step.ui.walk.WalkContent
@@ -144,6 +144,8 @@ private fun MainShell(
     walkSheet?.let { lastSheet = it }
     val walk by container.walkRecorder.state.collectAsStateWithLifecycle()
     val banner = (walk as? WalkState.Active)?.takeIf { tab != Tab.Walk }?.let { walkBannerText(it) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize()) {
         StepShell(
             tab = tab,
@@ -152,11 +154,12 @@ private fun MainShell(
             onOpenSettings = { settingsOpen = true },
             walkBanner = banner,
             onBannerClick = { tab = Tab.Walk },
+            snackbar = snackbar,
         ) { padding ->
             when (tab) {
                 Tab.Today -> TodayRoute(container, permissionGranted, onRequestPermission, padding)
                 Tab.History -> HistoryRoute(container, padding) { detailOpen = it }
-                Tab.Walk -> WalkRoute(container, padding) { walkSheet = it }
+                Tab.Walk -> WalkRoute(container, padding, { walkSheet = it }) { scope.launch { snackbar.showSnackbar("Too short to save") } }
             }
         }
         SettingsSheet(settingsOpen, { settingsOpen = false }) { padding -> SettingsRoute(container, padding) }
@@ -231,7 +234,7 @@ private fun HistoryRoute(container: AppContainer, padding: PaddingValues, onDeta
 }
 
 @Composable
-internal fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWalk: (Long) -> Unit) {
+internal fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWalk: (Long) -> Unit, onTooShort: () -> Unit) {
     val context = LocalContext.current
     var refresh by remember { mutableIntStateOf(0) }
     var blocked by rememberSaveable { mutableStateOf(false) }
@@ -266,7 +269,7 @@ internal fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWa
         onTurnOnLocation = openLocationSettings,
         onPause = { viewModel.pause() },
         onResume = { viewModel.resume() },
-        onStop = { viewModel.stop { saved -> if (saved != null) onOpenWalk(saved) } },
+        onStop = { viewModel.stop { saved -> if (saved != null) onOpenWalk(saved) else onTooShort() } },
         onOpenWalk = onOpenWalk,
         contentPadding = padding,
         modifier = Modifier.fillMaxSize(),
@@ -329,7 +332,6 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues) {
         SettingsContent(
             appearance = appearance,
             onAppearanceChange = viewModel::setAppearance,
-            wallpaperAvailable = wallpaperColorsAvailable(),
             widgetOptions = widgetOptions,
             onWidgetOptionsChange = viewModel::setWidgetOptions,
             stepNotification = stepNotification,

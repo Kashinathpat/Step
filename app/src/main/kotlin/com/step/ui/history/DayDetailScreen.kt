@@ -65,7 +65,7 @@ fun DayDetailContent(
                         Text("${Formatters.steps(stats.steps)} steps", style = MaterialTheme.typography.headlineMedium)
                         Surface(
                             shape = CircleShape,
-                            color = if (progress.reached) scheme.tertiaryContainer else scheme.surfaceContainer,
+                            color = if (progress.reached) scheme.tertiaryContainer else scheme.surfaceContainerHigh,
                             contentColor = if (progress.reached) scheme.onTertiaryContainer else scheme.onSurfaceVariant,
                         ) {
                             Text(

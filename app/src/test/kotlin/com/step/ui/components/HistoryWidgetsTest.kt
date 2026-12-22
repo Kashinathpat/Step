@@ -89,7 +89,7 @@ class HistoryWidgetsTest {
     @Test
     fun segmentedControlShowsSelectionAndReportsTaps() {
         val taps = mutableListOf<Int>()
-        rule.setContent { StepTheme { SlidingSegmented(listOf("Week", "Month"), 0, { taps += it }) } }
+        rule.setContent { StepTheme { SegmentedButtons(listOf("Week", "Month"), 0, { taps += it }) } }
         rule.onNodeWithText("Week").assertIsSelected()
         rule.onNodeWithText("Month").performClick()
         assertEquals(listOf(1), taps)
@@ -98,7 +98,7 @@ class HistoryWidgetsTest {
     @Test
     fun segmentedControlMovesItsSelection() {
         var selected by mutableIntStateOf(0)
-        rule.setContent { StepTheme { SlidingSegmented(listOf("System", "Light", "Dark"), selected, { selected = it }) } }
+        rule.setContent { StepTheme { SegmentedButtons(listOf("System", "Light", "Dark"), selected, { selected = it }) } }
         rule.onNodeWithText("Dark").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Dark").assertIsSelected()

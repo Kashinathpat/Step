@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,6 +33,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,13 +49,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.step.ui.components.rememberTick
 
-private val DockClearance = 118.dp
+private val BannerClearance = 72.dp
 
 @Composable
 fun StepTopBar(title: String, onSettings: () -> Unit, modifier: Modifier = Modifier) {
     val tick = rememberTick()
     Row(
-        modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 10.dp, bottom = 8.dp),
+        modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -61,11 +63,11 @@ fun StepTopBar(title: String, onSettings: () -> Unit, modifier: Modifier = Modif
         Surface(
             onClick = { tick(); onSettings() },
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.size(40.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.size(48.dp),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Settings, contentDescription = "Settings", modifier = Modifier.size(20.dp))
+                Icon(Icons.Filled.Settings, contentDescription = "Settings", modifier = Modifier.size(24.dp))
             }
         }
     }
@@ -87,7 +89,7 @@ fun ActiveWalkBanner(text: String, onClick: () -> Unit, modifier: Modifier = Mod
             horizontalArrangement = Arrangement.spacedBy(9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            PulseDot(scheme.primary)
+            PulseDot(scheme.inversePrimary)
             Text(text, style = MaterialTheme.typography.labelLarge)
             Icon(Icons.Filled.NorthEast, contentDescription = null, modifier = Modifier.size(14.dp))
         }
@@ -135,7 +137,7 @@ fun SettingsSheet(
                     Surface(
                         onClick = onClose,
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         modifier = Modifier.size(40.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -160,30 +162,44 @@ fun StepShell(
     walkBanner: String?,
     onBannerClick: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
     content: @Composable (PaddingValues) -> Unit,
 ) {
     var lastBanner by remember { mutableStateOf("") }
     if (walkBanner != null) lastBanner = walkBanner
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            if (title != null) StepTopBar(title, onOpenSettings)
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                content(PaddingValues(top = 4.dp, bottom = DockClearance + navBottom))
+    Column(modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                if (title != null) StepTopBar(title, onOpenSettings)
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    content(PaddingValues(top = 4.dp, bottom = if (walkBanner != null) BannerClearance else 20.dp))
+                }
+            }
+            Column(
+                Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AnimatedVisibility(visible = walkBanner != null) {
+                    ActiveWalkBanner(lastBanner, onBannerClick)
+                }
+                StepSnackbarHost(snackbar)
             }
         }
-        Column(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AnimatedVisibility(visible = walkBanner != null) {
-                ActiveWalkBanner(lastBanner, onBannerClick)
-            }
-            FloatingDock(tab, onTabChange)
-        }
+        StepNavBar(tab, onTabChange)
+    }
+}
+
+@Composable
+private fun StepSnackbarHost(state: SnackbarHostState) {
+    val scheme = MaterialTheme.colorScheme
+    SnackbarHost(state) { data ->
+        Snackbar(
+            data,
+            shape = MaterialTheme.shapes.medium,
+            containerColor = scheme.inverseSurface,
+            contentColor = scheme.inverseOnSurface,
+            actionColor = scheme.inversePrimary,
+        )
     }
 }

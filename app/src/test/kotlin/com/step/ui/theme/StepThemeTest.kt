@@ -33,37 +33,32 @@ class StepThemeTest {
 
     @Test
     fun defaultIsOliveLight() {
-        assertEquals(Color(0xFF4A6800), primaryFor(Appearance()))
+        assertEquals(Color(0xFF476200), primaryFor(Appearance()))
     }
 
     @Test
     fun systemModeFollowsTheSystem() {
-        assertEquals(Color(0xFFB5DF52), primaryFor(Appearance(), systemDark = true))
+        assertEquals(Color(0xFFADDB54), primaryFor(Appearance(), systemDark = true))
     }
 
     @Test
     fun explicitModesIgnoreTheSystem() {
-        assertEquals(Color(0xFF4A6800), primaryFor(Appearance(theme = ThemeMode.LIGHT), systemDark = true))
+        assertEquals(Color(0xFF476200), primaryFor(Appearance(theme = ThemeMode.LIGHT), systemDark = true))
     }
 
     @Test
     fun darkModeIgnoresALightSystem() {
-        assertEquals(Color(0xFFB5DF52), primaryFor(Appearance(theme = ThemeMode.DARK), systemDark = false))
+        assertEquals(Color(0xFFADDB54), primaryFor(Appearance(theme = ThemeMode.DARK), systemDark = false))
     }
 
     @Test
     fun accentSelectsThePalette() {
-        assertEquals(Color(0xFF006878), primaryFor(Appearance(accent = Accent.TEAL)))
+        assertEquals(Color(0xFF00617F), primaryFor(Appearance(accent = Accent.OCEAN)))
     }
 
     @Test
-    fun terracottaAccentSelectsItsPalette() {
-        assertEquals(Color(0xFFA6411C), primaryFor(Appearance(accent = Accent.TERRACOTTA)))
-    }
-
-    @Test
-    fun wallpaperAccentStillResolvesToAColor() {
-        assertNotEquals(Color.Unspecified, primaryFor(Appearance(accent = Accent.WALLPAPER)))
+    fun clayAccentSelectsItsPalette() {
+        assertEquals(Color(0xFF9A3C00), primaryFor(Appearance(accent = Accent.CLAY)))
     }
 
     @Test
@@ -80,10 +75,10 @@ class StepThemeTest {
         var primary = Color.Unspecified
         rule.setContent { StepTheme(appearance, systemDark = false) { primary = MaterialTheme.colorScheme.primary } }
         rule.waitForIdle()
-        assertEquals(Color(0xFF4A6800), primary)
-        appearance = Appearance(theme = ThemeMode.DARK, accent = Accent.SAGE)
+        assertEquals(Color(0xFF476200), primary)
+        appearance = Appearance(theme = ThemeMode.DARK, accent = Accent.FOREST)
         rule.waitForIdle()
-        assertEquals(Color(0xFF8DD7A6), primary)
+        assertEquals(Color(0xFF72E295), primary)
     }
 
     @Test
@@ -101,5 +96,17 @@ class StepThemeTest {
     @Test
     fun shapesAreLargeAndRounded() {
         assertNotEquals(StepShapes.large, StepShapes.small)
+    }
+
+    @Test
+    fun standardMotionTurnsTheWavesOff() {
+        var appearance by mutableStateOf(Appearance())
+        var wavy = false
+        rule.setContent { StepTheme(appearance) { wavy = LocalWavy.current } }
+        rule.waitForIdle()
+        assertEquals(true, wavy)
+        appearance = Appearance(motion = MotionMode.STANDARD)
+        rule.waitForIdle()
+        assertEquals(false, wavy)
     }
 }

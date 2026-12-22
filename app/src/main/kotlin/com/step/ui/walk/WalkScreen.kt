@@ -1,6 +1,5 @@
 package com.step.ui.walk
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,7 +108,6 @@ private fun IdleCard(state: WalkUiState, readiness: LocationReadiness, onPrimary
         Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = scheme.card,
-        border = BorderStroke(1.dp, scheme.outlineVariant),
     ) {
         Box {
             RadarBackground(Modifier.matchParentSize().alpha(0.32f))
@@ -230,7 +228,7 @@ private fun LazyListScope.cockpit(
                 onClick = if (snapshot.paused) onResume else onPause,
                 modifier = Modifier.weight(2f).height(52.dp),
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainer,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (snapshot.paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -250,10 +248,9 @@ private fun RouteCard(active: WalkState.Active, calibration: Float) {
         Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = scheme.card,
-        border = BorderStroke(1.dp, scheme.outlineVariant),
     ) {
         Column {
-            Box(Modifier.fillMaxWidth().height(158.dp).background(scheme.surfaceContainer)) {
+            Box(Modifier.fillMaxWidth().height(158.dp).background(scheme.surfaceContainerHigh)) {
                 RouteView(snapshot.route, live = !snapshot.paused)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     when {

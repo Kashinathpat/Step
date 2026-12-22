@@ -218,7 +218,7 @@ private fun HealthBody(health: HealthUiState) {
         Surface(
             Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
-            color = if (good) scheme.primaryContainer else scheme.surfaceContainer,
+            color = if (good) scheme.primaryContainer else scheme.surfaceContainerHigh,
         ) {
             Text(
                 text,
@@ -255,7 +255,6 @@ private fun ProfileBody(profile: Profile, onChange: (Profile) -> Unit) {
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.card,
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         GoalControl(profile.dailyGoal, { onChange(profile.copy(dailyGoal = it)) }, Modifier.padding(14.dp))
     }

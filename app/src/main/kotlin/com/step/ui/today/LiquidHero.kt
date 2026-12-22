@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -123,7 +122,6 @@ fun LiquidHero(
         modifier = modifier.fillMaxWidth().height(248.dp),
         shape = RoundedCornerShape(32.dp),
         color = scheme.card,
-        border = BorderStroke(1.dp, scheme.outlineVariant),
     ) {
         Box(Modifier.fillMaxSize().clipToBounds()) {
             Canvas(Modifier.fillMaxSize()) {
@@ -219,7 +217,6 @@ private fun Chip(text: String, content: Color, container: Color, bold: Boolean =
         shape = CircleShape,
         color = container,
         contentColor = content,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Text(
             text,

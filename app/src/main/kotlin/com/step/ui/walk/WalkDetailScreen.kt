@@ -76,7 +76,7 @@ fun ColumnScope.WalkDetailSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             PaddedRow {
-                RouteView(state.route, Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer))
+                RouteView(state.route, Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
             }
             PaddedRow {
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

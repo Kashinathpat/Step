@@ -10,7 +10,7 @@ enum class ThemeMode {
     }
 }
 
-enum class Accent { OLIVE, SAGE, TEAL, TERRACOTTA, WALLPAPER }
+enum class Accent { OLIVE, FOREST, OCEAN, CLAY }
 
 enum class MotionMode { EXPRESSIVE, STANDARD }
 

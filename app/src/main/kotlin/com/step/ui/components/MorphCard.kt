@@ -50,7 +50,7 @@ fun MorphCard(
     )
     val scale by animateFloatAsState(if (pressed) pressedScale else 1f, motion.fastSpatialSpec(), label = "scale")
     val container = if (selected) LocalStepColors.current.primarySoft.compositeOver(scheme.card) else scheme.card
-    val border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) scheme.primary else scheme.outlineVariant)
+    val border = if (selected) BorderStroke(1.5.dp, scheme.primary) else null
     val shape = RoundedCornerShape(radius)
     val layered = modifier.graphicsLayer { scaleX = scale; scaleY = scale }
     if (onClick != null) {

@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.step.domain.Formatters
 import com.step.domain.Profile
 import com.step.domain.Sex
-import com.step.ui.components.SlidingSegmented
+import com.step.ui.components.SegmentedButtons
 import com.step.ui.components.StepperTile
 import java.util.Locale
 
@@ -73,7 +73,7 @@ private fun Float.coerceIn(range: ClosedFloatingPointRange<Float>) = coerceIn(ra
 
 @Composable
 fun SexSelector(sex: Sex, onChange: (Sex) -> Unit, modifier: Modifier = Modifier) {
-    SlidingSegmented(
+    SegmentedButtons(
         options = listOf("Male", "Female"),
         selected = Sex.entries.indexOf(sex),
         onSelect = { onChange(Sex.entries[it]) },

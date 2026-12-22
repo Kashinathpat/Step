@@ -207,7 +207,7 @@ class WalkRecorderTest {
         awaitActive { it.steps == 100 }
         assertTrue(recorder.pause())
         sensor.events.emit(reading(1_160))
-        delay(100)
+        withContext(Dispatchers.Default) { delay(200) }
         assertEquals(100, (recorder.state.value as WalkState.Active).steps)
         assertTrue(recorder.resume())
         sensor.events.emit(reading(1_200))

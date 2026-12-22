@@ -56,7 +56,7 @@ class StepWidget : GlanceAppWidget() {
         val data = container.todaySummary().first()
         val appearance = container.profiles.appearance.first()
         val options = container.profiles.widgetOptions.first()
-        val palette = WidgetPalettes.resolve(context, appearance, WidgetPalettes.isSystemNight(context))
+        val palette = WidgetPalettes.resolve(appearance, WidgetPalettes.isSystemNight(context))
         provideContent { StepWidgetContent(data, palette, options) }
     }
 }

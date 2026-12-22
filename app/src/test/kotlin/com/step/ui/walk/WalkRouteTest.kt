@@ -7,10 +7,12 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.StepApp
@@ -60,7 +62,9 @@ class WalkRouteTest {
     private val manager get() = shadowOf(app.getSystemService(LocationManager::class.java))
     private lateinit var db: StepDatabase
 
-    private fun show() = rule.setContent { StepTheme { WalkRoute(app.container, PaddingValues(), {}) } }
+    private var tooShort = 0
+
+    private fun show() = rule.setContent { StepTheme { WalkRoute(app.container, PaddingValues(), {}, { tooShort++ }) } }
 
     private fun waitForText(text: String) = rule.waitUntil(5_000) { rule.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
@@ -162,5 +166,14 @@ class WalkRouteTest {
         location.enabled.value = true
         rule.waitUntil(5_000) { rule.onAllNodes(hasText("GPS OFF")).fetchSemanticsNodes().isEmpty() }
         rule.onNodeWithText("Turn on").assertDoesNotExist()
+    }
+
+    @Test
+    fun aWalkWithNoDistanceReportsItIsTooShort() {
+        show()
+        rule.onNodeWithText("Start walk").performClick()
+        rule.onNode(hasContentDescription("Hold to stop and save")).performTouchInput { down(center) }
+        rule.waitUntil(5_000) { tooShort == 1 }
+        assertEquals(WalkState.Idle, recorderState())
     }
 }

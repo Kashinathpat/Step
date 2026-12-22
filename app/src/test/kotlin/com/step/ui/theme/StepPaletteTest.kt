@@ -9,8 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StepPaletteTest {
-    private val fixedAccents = listOf(Accent.OLIVE, Accent.SAGE, Accent.TEAL, Accent.TERRACOTTA)
-
     private fun contrast(a: Color, b: Color): Double {
         val l1 = a.luminance().toDouble()
         val l2 = b.luminance().toDouble()
@@ -20,42 +18,37 @@ class StepPaletteTest {
     @Test
     fun oliveLightMatchesThePrototype() {
         val s = StepPalettes.scheme(Accent.OLIVE, dark = false)
-        assertEquals(Color(0xFF4A6800), s.primary)
-        assertEquals(Color(0xFFCBEB7B), s.primaryContainer)
-        assertEquals(Color(0xFF006A6A), s.tertiary)
-        assertEquals(Color(0xFFF6F5EE), s.background)
-        assertEquals(Color(0xFFFFFFFF), s.card)
-        assertEquals(Color(0xFFECEBE0), s.surfaceContainer)
+        assertEquals(Color(0xFF476200), s.primary)
+        assertEquals(Color(0xFFC3F26C), s.primaryContainer)
+        assertEquals(Color(0xFF19636A), s.tertiary)
+        assertEquals(Color(0xFFF7FDF0), s.background)
+        assertEquals(Color(0xFFECF1E5), s.card)
+        assertEquals(Color(0xFFE2E7DB), s.surfaceContainerHigh)
+        assertEquals(Color(0xFF8DB92B), StepPalettes.extras(Accent.OLIVE, false).accentMid)
     }
 
     @Test
     fun oliveDarkMatchesThePrototype() {
         val s = StepPalettes.scheme(Accent.OLIVE, dark = true)
-        assertEquals(Color(0xFFB5DF52), s.primary)
+        assertEquals(Color(0xFFADDB54), s.primary)
         assertEquals(Color(0xFF374E00), s.primaryContainer)
-        assertEquals(Color(0xFF52DCD9), s.tertiary)
-        assertEquals(Color(0xFF10120E), s.background)
-        assertEquals(Color(0xFF191C16), s.card)
+        assertEquals(Color(0xFF92D7DF), s.tertiary)
+        assertEquals(Color(0xFF11140C), s.background)
+        assertEquals(Color(0xFF1F231A), s.card)
+        assertEquals(Color(0xFF577700), StepPalettes.extras(Accent.OLIVE, true).accentMid)
     }
 
     @Test
     fun eachAccentChangesThePrimaryInBothThemes() {
         for (dark in listOf(false, true)) {
-            val primaries = fixedAccents.map { StepPalettes.scheme(it, dark).primary }
+            val primaries = Accent.entries.map { StepPalettes.scheme(it, dark).primary }
             assertEquals(4, primaries.toSet().size)
         }
     }
 
     @Test
-    fun tealAccentSwapsTheTertiaryToViolet() {
-        assertEquals(Color(0xFF5B5799), StepPalettes.scheme(Accent.TEAL, dark = false).tertiary)
-        assertEquals(Color(0xFFC4C0FF), StepPalettes.scheme(Accent.TEAL, dark = true).tertiary)
-        assertEquals(StepPalettes.scheme(Accent.OLIVE, false).tertiary, StepPalettes.scheme(Accent.SAGE, false).tertiary)
-    }
-
-    @Test
     fun textStaysReadableOnEveryAccentAndTheme() {
-        for (accent in fixedAccents) for (dark in listOf(false, true)) {
+        for (accent in Accent.entries) for (dark in listOf(false, true)) {
             val s = StepPalettes.scheme(accent, dark)
             val label = "$accent dark=$dark"
             assertTrue("$label onPrimary", contrast(s.onPrimary, s.primary) >= 4.5)
@@ -68,37 +61,20 @@ class StepPaletteTest {
     }
 
     @Test
-    fun cardsAreLighterThanTheBackgroundInLightAndDarkerInDark() {
-        val light = StepPalettes.scheme(Accent.OLIVE, false)
-        val dark = StepPalettes.scheme(Accent.OLIVE, true)
-        assertTrue(light.card.luminance() > light.background.luminance())
-        assertTrue(dark.card.luminance() > dark.background.luminance())
-        assertTrue(light.surfaceContainerHigh.luminance() < light.surfaceContainer.luminance())
-        assertTrue(dark.surfaceContainerHigh.luminance() > dark.surfaceContainer.luminance())
+    fun containersStepAwayFromTheBackground() {
+        for (accent in Accent.entries) for (dark in listOf(false, true)) {
+            val s = StepPalettes.scheme(accent, dark)
+            val ladder = listOf(s.background, s.surfaceContainerLow, s.card, s.surfaceContainerHigh, s.surfaceContainerHighest).map { it.luminance() }
+            assertEquals("$accent dark=$dark", if (dark) ladder.sorted() else ladder.sortedDescending(), ladder)
+        }
     }
 
     @Test
-    fun extrasFollowTheAccent() {
+    fun extrasFollowTheAccentAndTheme() {
         val olive = StepPalettes.extras(Accent.OLIVE, false)
-        val terracotta = StepPalettes.extras(Accent.TERRACOTTA, false)
-        assertNotEquals(olive.waveBase1, terracotta.waveBase1)
-        assertEquals(olive.waveOverflow1, terracotta.waveOverflow1)
-        assertNotEquals(olive.waveOverflow1, StepPalettes.extras(Accent.TEAL, false).waveOverflow1)
+        assertNotEquals(olive.accentMid, StepPalettes.extras(Accent.CLAY, false).accentMid)
+        assertNotEquals(olive.waveBase1, StepPalettes.extras(Accent.OLIVE, true).waveBase1)
         assertEquals(StepPalettes.scheme(Accent.OLIVE, false).primary.copy(alpha = 0.12f), olive.primarySoft)
         assertEquals(0.86f, olive.glass.alpha, 0.01f)
-    }
-
-    @Test
-    fun extrasDifferBetweenLightAndDark() {
-        assertNotEquals(StepPalettes.extras(Accent.OLIVE, false).waveBase1, StepPalettes.extras(Accent.OLIVE, true).waveBase1)
-        assertNotEquals(StepPalettes.extras(Accent.OLIVE, false).glass, StepPalettes.extras(Accent.OLIVE, true).glass)
-    }
-
-    @Test
-    fun wallpaperExtrasAreDerivedFromTheScheme() {
-        val scheme = StepPalettes.scheme(Accent.SAGE, false)
-        val extras = StepPalettes.extrasFrom(scheme, dark = false)
-        assertEquals(scheme.primary.copy(alpha = 0.12f), extras.primarySoft)
-        assertEquals(scheme.tertiary.copy(alpha = 0.32f), extras.waveOverflow1)
     }
 }

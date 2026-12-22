@@ -96,7 +96,7 @@ private fun BentoGrid(stats: DayStats, modifier: Modifier = Modifier) {
             )
             BentoTile(
                 "Avg pace", Formatters.pace(stats.paceMillisPerKm), "/km", Icons.Filled.Speed,
-                scheme.surfaceContainer, scheme.onSurface, Modifier.weight(1f),
+                scheme.surfaceContainerHigh, scheme.onSurface, Modifier.weight(1f),
             )
         }
     }

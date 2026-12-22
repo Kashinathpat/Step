@@ -36,7 +36,7 @@ class WalkNotificationTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val clock = 5_000_000L
     private val builder = WalkNotificationBuilder(context) { clock }
-    private val palette = WidgetPalettes.resolve(context, Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true)
+    private val palette = WidgetPalettes.resolve(Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true)
     private val route = (0..20).map { TrackPoint(it * 10_000L, 12.0 + it * 0.0002, 77.0 + it * 0.0001, it * 30.0) }
 
     private fun snapshot(paused: Boolean = false, current: Long? = 668_000, average: Long = 690_000, distance: Double = 2_340.0, route: List<TrackPoint> = this.route) =

@@ -47,7 +47,6 @@ class HealthCardTest {
     private var miuiReimport = 0
     private var resets = 0
     private var appearance = Appearance()
-    private var wallpaper = true
     private val appearanceChanges = mutableListOf<Appearance>()
     private var calibration = CalibrationInfo.NONE
     private var profile = Profile()
@@ -63,7 +62,6 @@ class HealthCardTest {
             SettingsContent(
                 appearance = appearance,
                 onAppearanceChange = { appearanceChanges += it },
-                wallpaperAvailable = wallpaper,
                 widgetOptions = widgetOptions,
                 onWidgetOptionsChange = { widgetChanges += it },
                 stepNotification = stepNotification,
@@ -238,25 +236,17 @@ class HealthCardTest {
     @Test
     fun accentSwatchesAreReported() {
         show(HealthUiState.Loading)
-        rule.onNodeWithContentDescription("Teal accent").performClick()
-        assertEquals(Accent.TEAL, appearanceChanges.last().accent)
-        rule.onNodeWithContentDescription("Wallpaper accent").performClick()
-        assertEquals(Accent.WALLPAPER, appearanceChanges.last().accent)
-    }
-
-    @Test
-    fun wallpaperSwatchIsHiddenWhereUnavailable() {
-        wallpaper = false
-        show(HealthUiState.Loading)
-        rule.onNodeWithContentDescription("Wallpaper accent").assertDoesNotExist()
-        rule.onNodeWithContentDescription("Olive accent").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Ocean color").performClick()
+        assertEquals(Accent.OCEAN, appearanceChanges.last().accent)
+        rule.onNodeWithContentDescription("Clay color").performClick()
+        assertEquals(Accent.CLAY, appearanceChanges.last().accent)
     }
 
     @Test
     fun currentAccentIsNamed() {
-        appearance = Appearance(accent = Accent.TERRACOTTA)
+        appearance = Appearance(accent = Accent.CLAY)
         show(HealthUiState.Loading)
-        rule.onNodeWithText("Terracotta").assertIsDisplayed()
+        rule.onNodeWithText("Clay").assertIsDisplayed()
     }
 
     @Test

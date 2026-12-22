@@ -91,8 +91,8 @@ class SettingsViewModelTest {
     @Test
     fun appearanceIsSavedAndObserved() = runTest {
         assertEquals(Appearance(), await { viewModel.appearance.first() })
-        viewModel.setAppearance(Appearance(ThemeMode.DARK, Accent.TEAL, MotionMode.STANDARD))
-        val saved = await { viewModel.appearance.first { it.accent == Accent.TEAL } }
+        viewModel.setAppearance(Appearance(ThemeMode.DARK, Accent.OCEAN, MotionMode.STANDARD))
+        val saved = await { viewModel.appearance.first { it.accent == Accent.OCEAN } }
         assertEquals(ThemeMode.DARK, saved.theme)
         assertEquals(MotionMode.STANDARD, saved.motion)
     }

@@ -61,7 +61,6 @@ import java.util.Locale
 fun SettingsContent(
     appearance: Appearance,
     onAppearanceChange: (Appearance) -> Unit,
-    wallpaperAvailable: Boolean,
     widgetOptions: WidgetOptions,
     onWidgetOptionsChange: (WidgetOptions) -> Unit,
     stepNotification: Boolean,
@@ -85,7 +84,7 @@ fun SettingsContent(
         modifier.verticalScroll(rememberScrollState()).padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        SectionCard("Appearance") { AppearanceSection(appearance, onAppearanceChange, wallpaperAvailable) }
+        SectionCard("Appearance") { AppearanceSection(appearance, onAppearanceChange) }
         SectionCard("Notification") {
             SwitchRow(
                 "Step notification",
@@ -242,7 +241,7 @@ private fun BackgroundSection(manufacturer: String, onOpen: (GuidanceAction) -> 
     )
     BackgroundGuidance.steps(manufacturer).forEachIndexed { index, step ->
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(14.dp),
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

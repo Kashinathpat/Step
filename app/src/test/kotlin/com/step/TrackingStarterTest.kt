@@ -2,9 +2,14 @@ package com.step.tracking
 
 import android.Manifest
 import android.app.Application
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.Configuration
 import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.step.StepApp
 import com.step.data.StepDatabase
@@ -36,7 +41,7 @@ class TrackingStarterTest {
 
     @Before
     fun setUp() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setWorkerFactory(IdleWorkers).build())
         db = inMemoryDb(app)
         app.container = testContainer(db, profiles)
         shadowOf(app).grantPermissions(Manifest.permission.ACTIVITY_RECOGNITION)
@@ -78,5 +83,13 @@ class TrackingStarterTest {
         val stopped = shadowOf(app).nextStoppedService
         assertNotNull(stopped)
         assertEquals(StepTrackingService::class.java.name, stopped.component?.className)
+    }
+
+    // The real watchdog would start the service itself and leak into the next test.
+    private object IdleWorkers : WorkerFactory() {
+        override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters) =
+            object : Worker(appContext, workerParameters) {
+                override fun doWork() = Result.success()
+            }
     }
 }

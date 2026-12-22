@@ -1,5 +1,9 @@
 package com.step.data
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.step.domain.Accent
 import com.step.domain.Appearance
@@ -10,6 +14,7 @@ import com.step.domain.Sex
 import com.step.domain.ThemeMode
 import com.step.domain.WidgetOptions
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,8 +93,8 @@ class ProfileRepositoryTest {
     fun appearanceRoundTripsAndStaysApartFromTheProfile() = runTest {
         val repo = tempProfileRepository(folder.root)
         repo.save(Profile(heightCm = 188f))
-        repo.setAppearance(Appearance(ThemeMode.DARK, Accent.WALLPAPER, MotionMode.STANDARD))
-        assertEquals(Appearance(ThemeMode.DARK, Accent.WALLPAPER, MotionMode.STANDARD), repo.appearance.first())
+        repo.setAppearance(Appearance(ThemeMode.DARK, Accent.CLAY, MotionMode.STANDARD))
+        assertEquals(Appearance(ThemeMode.DARK, Accent.CLAY, MotionMode.STANDARD), repo.appearance.first())
         assertEquals(188f, repo.current().heightCm)
         repo.save(Profile(heightCm = 170f))
         assertEquals(ThemeMode.DARK, repo.appearance.first().theme)
@@ -104,12 +109,12 @@ class ProfileRepositoryTest {
     @Test
     fun widgetOptionsRoundTripAndStayApartFromOtherSettings() = runTest {
         val repo = tempProfileRepository(folder.root)
-        repo.setAppearance(Appearance(ThemeMode.DARK, Accent.TEAL))
+        repo.setAppearance(Appearance(ThemeMode.DARK, Accent.OCEAN))
         repo.setWidgetOptions(WidgetOptions(pulseStrip = false))
         assertEquals(WidgetOptions(pulseStrip = false), repo.widgetOptions.first())
         repo.setWidgetOptions(WidgetOptions(pulseStrip = true))
         assertEquals(WidgetOptions(pulseStrip = true), repo.widgetOptions.first())
-        assertEquals(Accent.TEAL, repo.appearance.first().accent)
+        assertEquals(Accent.OCEAN, repo.appearance.first().accent)
         assertEquals(Profile(), repo.current())
     }
 
@@ -138,5 +143,21 @@ class ProfileRepositoryTest {
         assertEquals(Profile().dailyGoal, repo.dailyGoal.first())
         repo.save(Profile(dailyGoal = 12_500))
         assertEquals(12_500, repo.dailyGoal.first())
+    }
+
+    @Test
+    fun accentsSavedByOlderVersionsMapToTheNewColors() = runTest {
+        suspend fun accentFor(saved: String): Accent {
+            val store = object : DataStore<Preferences> {
+                override val data = flowOf(preferencesOf(stringPreferencesKey("accent") to saved))
+                override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = error("read only")
+            }
+            return ProfileRepository(store).appearance.first().accent
+        }
+        assertEquals(Accent.FOREST, accentFor("SAGE"))
+        assertEquals(Accent.OCEAN, accentFor("TEAL"))
+        assertEquals(Accent.CLAY, accentFor("TERRACOTTA"))
+        assertEquals(Accent.OLIVE, accentFor("WALLPAPER"))
+        assertEquals(Accent.OCEAN, accentFor("OCEAN"))
     }
 }

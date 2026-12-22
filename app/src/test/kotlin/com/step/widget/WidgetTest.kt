@@ -134,31 +134,20 @@ class WidgetLayoutTest {
 
 @RunWith(AndroidJUnit4::class)
 class WidgetPaletteTest {
-    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-
-    @Test
-    fun oliveUsesTheStudioColors() {
-        val dark = WidgetPalettes.resolve(context, Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = false)
-        assertEquals(Color.parseColor("#151811"), dark.surface)
-        assertEquals(Color.parseColor("#C3E86C"), dark.primary)
-        val light = WidgetPalettes.resolve(context, Appearance(ThemeMode.LIGHT, Accent.OLIVE), systemNight = true)
-        assertEquals(Color.parseColor("#F3F4EA"), light.surface)
-        assertEquals(Color.parseColor("#4A6708"), light.primary)
-    }
+    private val olive = Appearance(ThemeMode.SYSTEM, Accent.OLIVE)
 
     @Test
     fun systemThemeFollowsTheNightMode() {
-        val appearance = Appearance(ThemeMode.SYSTEM, Accent.SAGE)
-        assertEquals(Color.parseColor("#121814"), WidgetPalettes.resolve(context, appearance, systemNight = true).surface)
-        assertEquals(Color.parseColor("#EFF5F0"), WidgetPalettes.resolve(context, appearance, systemNight = false).surface)
+        assertEquals(Color.parseColor("#ADDB54"), WidgetPalettes.resolve(olive, systemNight = true).primary)
+        assertEquals(Color.parseColor("#476200"), WidgetPalettes.resolve(olive, systemNight = false).primary)
     }
 
     @Test
     fun explicitThemeIgnoresTheNightMode() {
-        val dark = Appearance(ThemeMode.DARK, Accent.TEAL)
+        val dark = Appearance(ThemeMode.DARK, Accent.OCEAN)
         assertEquals(
-            WidgetPalettes.resolve(context, dark, systemNight = true).surface,
-            WidgetPalettes.resolve(context, dark, systemNight = false).surface,
+            WidgetPalettes.resolve(dark, systemNight = true).surface,
+            WidgetPalettes.resolve(dark, systemNight = false).surface,
         )
     }
 
@@ -167,7 +156,7 @@ class WidgetPaletteTest {
         Accent.entries.forEach { accent ->
             ThemeMode.entries.forEach { mode ->
                 listOf(true, false).forEach { night ->
-                    val palette = WidgetPalettes.resolve(context, Appearance(mode, accent), night)
+                    val palette = WidgetPalettes.resolve(Appearance(mode, accent), night)
                     assertNotEquals("$accent $mode", palette.surface, palette.textPrimary)
                     assertNotEquals("$accent $mode", palette.primary, palette.surface)
                 }
@@ -176,9 +165,9 @@ class WidgetPaletteTest {
     }
 
     @Test
-    fun terracottaIsDerivedFromTheAppPalette() {
-        val palette = WidgetPalettes.resolve(context, Appearance(ThemeMode.LIGHT, Accent.TERRACOTTA), systemNight = false)
-        assertEquals(Color.parseColor("#A6411C"), palette.primary)
+    fun colorsComeFromTheAppPalette() {
+        val palette = WidgetPalettes.resolve(Appearance(ThemeMode.LIGHT, Accent.CLAY), systemNight = false)
+        assertEquals(Color.parseColor("#9A3C00"), palette.primary)
     }
 }
 
@@ -186,7 +175,7 @@ class WidgetPaletteTest {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RendererTest {
     private val palette = WidgetPalettes.resolve(
-        ApplicationProvider.getApplicationContext(), Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true,
+        Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true,
     )
     private val density = 2f
 
@@ -341,7 +330,7 @@ class PulseMathTest {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class StepWidgetContentTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-    private val palette = WidgetPalettes.resolve(context, Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true)
+    private val palette = WidgetPalettes.resolve(Appearance(ThemeMode.DARK, Accent.OLIVE), systemNight = true)
     private val hourly = List(24) { if (it == 18) 1_120 else if (it == 7) 560 else 0 }
     private val data = TodaySummary(6_407, 10_000, 4_340.0, 224.4, 3_480_000, hourly)
     private val over = TodaySummary(13_500, 10_000, 9_100.0, 480.0, 7_200_000, hourly)
@@ -482,7 +471,7 @@ class WidgetRefresherTest {
         var refreshes = 0
         val scope = refresher { refreshes++ }
         assertEquals(0, refreshes)
-        appearance.value = Appearance(accent = Accent.TEAL)
+        appearance.value = Appearance(accent = Accent.OCEAN)
         assertEquals(1, refreshes)
         goal.value = 12_000
         assertEquals(2, refreshes)
@@ -495,8 +484,8 @@ class WidgetRefresherTest {
     fun unchangedValuesDoNotRefresh() = runTest {
         var refreshes = 0
         val scope = refresher { refreshes++ }
-        appearance.value = Appearance(accent = Accent.TEAL)
-        appearance.value = Appearance(accent = Accent.TEAL)
+        appearance.value = Appearance(accent = Accent.OCEAN)
+        appearance.value = Appearance(accent = Accent.OCEAN)
         goal.value = 8_000
         options.value = WidgetOptions()
         assertEquals(1, refreshes)
@@ -507,8 +496,8 @@ class WidgetRefresherTest {
     fun aFailingRefreshDoesNotStopLaterOnes() = runTest {
         var calls = 0
         val scope = refresher { calls++; error("boom") }
-        appearance.value = Appearance(accent = Accent.SAGE)
-        appearance.value = Appearance(accent = Accent.TERRACOTTA)
+        appearance.value = Appearance(accent = Accent.FOREST)
+        appearance.value = Appearance(accent = Accent.CLAY)
         assertEquals(2, calls)
         scope.cancel()
     }

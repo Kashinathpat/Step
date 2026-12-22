@@ -50,7 +50,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
     val appearance: Flow<Appearance> = store.data.map { prefs ->
         Appearance(
             theme = prefs[THEME_MODE].toEnum(ThemeMode.SYSTEM),
-            accent = prefs[ACCENT].toEnum(Accent.OLIVE),
+            accent = prefs[ACCENT].let { LEGACY_ACCENTS[it] ?: it.toEnum(Accent.OLIVE) },
             motion = prefs[MOTION_MODE].toEnum(MotionMode.EXPRESSIVE),
         )
     }
@@ -140,6 +140,9 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val MOTION_MODE = stringPreferencesKey("motion_mode")
         val WIDGET_PULSE_STRIP = booleanPreferencesKey("widget_pulse_strip")
         val STEP_NOTIFICATION = booleanPreferencesKey("step_notification")
+
+        // Accent names saved by versions before 1.3.0.
+        val LEGACY_ACCENTS = mapOf("SAGE" to Accent.FOREST, "TEAL" to Accent.OCEAN, "TERRACOTTA" to Accent.CLAY)
 
         inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
             this?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default

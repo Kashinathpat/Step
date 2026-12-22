@@ -1,6 +1,5 @@
 package com.step.ui.settings
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -10,16 +9,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -28,23 +29,21 @@ import com.step.domain.Accent
 import com.step.domain.Appearance
 import com.step.domain.MotionMode
 import com.step.domain.ThemeMode
-import com.step.ui.components.SlidingSegmented
+import com.step.ui.components.SegmentedButtons
 import com.step.ui.components.rememberTick
+import com.step.ui.theme.LobedShape
 
 private val swatches = mapOf(
-    Accent.OLIVE to ("Olive" to Color(0xFF4A6800)),
-    Accent.SAGE to ("Sage" to Color(0xFF286B43)),
-    Accent.TEAL to ("Teal" to Color(0xFF006878)),
-    Accent.TERRACOTTA to ("Terracotta" to Color(0xFFA6411C)),
+    Accent.OLIVE to ("Olive" to Color(0xFF6A9000)),
+    Accent.FOREST to ("Forest" to Color(0xFF17974F)),
+    Accent.OCEAN to ("Ocean" to Color(0xFF008EB9)),
+    Accent.CLAY to ("Clay" to Color(0xFFD46226)),
 )
-
-fun accentName(accent: Accent): String = if (accent == Accent.WALLPAPER) "Wallpaper" else swatches.getValue(accent).first
 
 @Composable
 fun AppearanceSection(
     appearance: Appearance,
     onChange: (Appearance) -> Unit,
-    wallpaperAvailable: Boolean,
 ) {
     val systemDark = isSystemInDarkTheme()
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -53,7 +52,7 @@ fun AppearanceSection(
                 "Theme",
                 if (appearance.theme == ThemeMode.SYSTEM) "Following system (${if (systemDark) "dark" else "light"})" else "",
             )
-            SlidingSegmented(
+            SegmentedButtons(
                 options = listOf("System", "Light", "Dark"),
                 selected = ThemeMode.entries.indexOf(appearance.theme),
                 onSelect = { onChange(appearance.copy(theme = ThemeMode.entries[it])) },
@@ -61,18 +60,12 @@ fun AppearanceSection(
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            LabelRow("Accent", accentName(appearance.accent))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Accent.entries.filter { it != Accent.WALLPAPER }.forEach { accent ->
-                    val (name, color) = swatches.getValue(accent)
-                    Swatch(name, SolidColor(color), appearance.accent == accent) {
+            LabelRow("Color", swatches.getValue(appearance.accent).first)
+            Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                swatches.forEach { (accent, swatch) ->
+                    val (name, color) = swatch
+                    Swatch(name, color, appearance.accent == accent) {
                         onChange(appearance.copy(accent = accent))
-                    }
-                }
-                if (wallpaperAvailable) {
-                    val sweep = Brush.sweepGradient(listOf(Color(0xFFE8604C), Color(0xFFF2C14E), Color(0xFF4AB876), Color(0xFF3E7BE0), Color(0xFFE8604C)))
-                    Swatch("Wallpaper", sweep, appearance.accent == Accent.WALLPAPER) {
-                        onChange(appearance.copy(accent = Accent.WALLPAPER))
                     }
                 }
             }
@@ -80,7 +73,7 @@ fun AppearanceSection(
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             LabelRow("Motion", if (appearance.motion == MotionMode.EXPRESSIVE) "Springy and bouncy" else "Calm and quick")
-            SlidingSegmented(
+            SegmentedButtons(
                 options = listOf("Expressive", "Standard"),
                 selected = MotionMode.entries.indexOf(appearance.motion),
                 onSelect = { onChange(appearance.copy(motion = MotionMode.entries[it])) },
@@ -98,17 +91,17 @@ fun LabelRow(label: String, caption: String) {
 }
 
 @Composable
-private fun Swatch(name: String, fill: Brush, selected: Boolean, onClick: () -> Unit) {
+private fun Swatch(name: String, color: Color, selected: Boolean, onClick: () -> Unit) {
     val tick = rememberTick()
     Box(
         Modifier
-            .size(36.dp)
-            .clip(CircleShape)
+            .size(52.dp)
+            .clip(if (selected) LobedShape.COOKIE else CircleShape)
+            .background(color)
             .selectable(selected = selected, role = Role.RadioButton, onClick = { tick(); onClick() })
-            .semantics { contentDescription = "$name accent" },
+            .semantics { contentDescription = "$name color" },
         contentAlignment = Alignment.Center,
     ) {
-        if (selected) Box(Modifier.size(36.dp).border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape))
-        Box(Modifier.size(if (selected) 26.dp else 30.dp).background(fill, CircleShape))
+        if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = Color.White)
     }
 }
