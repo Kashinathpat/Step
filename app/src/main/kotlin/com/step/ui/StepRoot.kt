@@ -373,8 +373,8 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues, snack
         health.refresh()
         miui.refresh()
     }
-    var batteryFree by remember { mutableStateOf(BackgroundGuidance.batteryUnrestricted(context)) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { batteryFree = BackgroundGuidance.batteryUnrestricted(context) }
+    var detected by remember { mutableStateOf(BackgroundGuidance.detect(context, Build.MANUFACTURER)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { detected = BackgroundGuidance.detect(context, Build.MANUFACTURER) }
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val calibration by viewModel.calibrationInfo.collectAsStateWithLifecycle()
     val miuiState by miui.state.collectAsStateWithLifecycle()
@@ -388,8 +388,9 @@ private fun SettingsRoute(container: AppContainer, padding: PaddingValues, snack
     SettingsContent(
         state = SettingsState(
             saved, appearance, stepNotification, widgetOptions, autoPause, calibration, healthState, miuiState,
-            guidance = BackgroundGuidance.steps(Build.MANUFACTURER),
-            finished = if (batteryFree) finished + GuidanceAction.BATTERY else finished - GuidanceAction.BATTERY,
+            guidance = BackgroundGuidance.steps(Build.MANUFACTURER, detected.keys),
+            finished = finished - detected.keys + detected.filterValues { it }.keys,
+            detected = detected.keys,
         ),
         actions = SettingsActions(
             onProfile = viewModel::update,

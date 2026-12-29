@@ -79,6 +79,7 @@ data class SettingsState(
     val miui: MiuiUiState = MiuiUiState.Hidden,
     val guidance: List<GuidanceStep> = emptyList(),
     val finished: Set<GuidanceAction> = emptySet(),
+    val detected: Set<GuidanceAction> = setOf(GuidanceAction.BATTERY),
 )
 
 class SettingsActions(
@@ -139,7 +140,7 @@ fun SettingsContent(state: SettingsState, actions: SettingsActions, contentPaddi
         GroupTitle("Keep the live count running", "$done of ${state.guidance.size} done")
         RowGroup {
             state.guidance.forEachIndexed { index, step ->
-                GuidanceRow(step, step.action in state.finished, rowShape(index == 0, index == state.guidance.lastIndex), actions)
+                GuidanceRow(step, step.action in state.finished, step.action !in state.detected, rowShape(index == 0, index == state.guidance.lastIndex), actions)
             }
         }
     }
@@ -255,11 +256,9 @@ private fun syncText(running: Boolean, failed: Boolean, lastMillis: Long?, done:
 }
 
 @Composable
-private fun GuidanceRow(step: GuidanceStep, done: Boolean, shape: Shape, actions: SettingsActions) {
+private fun GuidanceRow(step: GuidanceStep, done: Boolean, byHand: Boolean, shape: Shape, actions: SettingsActions) {
     val scheme = MaterialTheme.colorScheme
     val tick = rememberTick()
-    // Android reports only the battery setting, so the other steps are ticked off by hand.
-    val byHand = step.action != GuidanceAction.BATTERY
     val icon = when (step.action) {
         GuidanceAction.BATTERY -> Icons.Filled.BatteryFull
         GuidanceAction.AUTOSTART -> Icons.Filled.Autorenew

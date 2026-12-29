@@ -60,6 +60,7 @@ class SettingsContentTest {
     private val notificationChanges = mutableListOf<Boolean>()
 
     private var finished = emptySet<GuidanceAction>()
+    private var detected = setOf(GuidanceAction.BATTERY)
     private val ticked = mutableListOf<Pair<GuidanceAction, Boolean>>()
 
     private fun show(state: HealthUiState) = rule.setContent {
@@ -67,7 +68,7 @@ class SettingsContentTest {
             SettingsContent(
                 SettingsState(
                     profile, appearance, stepNotification, widgetOptions, true, calibration, state, miui,
-                    BackgroundGuidance.steps(manufacturer), finished,
+                    BackgroundGuidance.steps(manufacturer, detected), finished, detected,
                 ),
                 SettingsActions(
                     onProfile = { profileChanges += it },
@@ -184,6 +185,38 @@ class SettingsContentTest {
         assertEquals(listOf(GuidanceAction.AUTOSTART to true), ticked)
         rule.onNodeWithContentDescription("Unrestricted battery use: done", substring = true).performClick()
         assertEquals(1, ticked.size)
+    }
+
+    @Test
+    fun aDetectedAutostartNeedsNoTick() {
+        manufacturer = "Xiaomi"
+        detected = setOf(GuidanceAction.BATTERY, GuidanceAction.AUTOSTART)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("MIUI stops background apps without it.").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Autostart: not done", substring = true).performClick()
+        assertEquals(0, ticked.size)
+        rule.onNodeWithContentDescription("Battery saver: No restrictions: not done").performClick()
+        assertEquals(listOf(GuidanceAction.APP_DETAILS to true), ticked)
+    }
+
+    @Test
+    fun realmeAutoLaunchIsTickedByHand() {
+        manufacturer = "realme"
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("0 of 2 done").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Allow auto launch: not done").performClick()
+        assertEquals(listOf(GuidanceAction.AUTOSTART to true), ticked)
+    }
+
+    @Test
+    fun aReportedBatterySaverLeavesTwoStepsAndNothingToTick() {
+        manufacturer = "Xiaomi"
+        detected = GuidanceAction.entries.toSet()
+        finished = setOf(GuidanceAction.AUTOSTART)
+        show(HealthUiState.Loading)
+        rule.onNodeWithText("1 of 2 done").assertIsDisplayed()
+        rule.onNodeWithText("Unrestricted battery use").assertDoesNotExist()
+        rule.onNodeWithText("App info, then Battery saver.").assertIsDisplayed()
     }
 
     @Test
