@@ -16,6 +16,8 @@ import com.step.sensor.AndroidStepSensorSource
 import com.step.sensor.StepSensorSource
 import com.step.tracking.TrackingController
 import com.step.walk.AndroidLocationSource
+import com.step.walk.GoogleLocationPrompt
+import com.step.walk.LocationPrompt
 import com.step.walk.StrideCalibrationUpdater
 import com.step.walk.WalkRecorder
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +36,7 @@ class AppContainer(
     val walkRecorder: WalkRecorder,
     val strideCalibration: StrideCalibrationUpdater,
     val miuiSync: MiuiStepSync,
+    val locationPrompt: LocationPrompt,
 ) {
     fun todaySummary(): Flow<TodaySummary> =
         combine(steps.observeToday(), steps.observeTodayHourly(), profiles.dailyGoal) { stats, hourly, goal ->
@@ -55,7 +58,7 @@ class AppContainer(
             val recorder = WalkRecorder(
                 AndroidLocationSource(context), sensor, walks, profiles, calibration, CoroutineScope(SupervisorJob() + Dispatchers.Default),
             )
-            return AppContainer(profiles, steps, sensor, TrackingController(sensor, steps), healthSync, walks, recorder, calibration, MiuiStepSync(AndroidMiuiStepSource(context), db.miuiDao(), profiles))
+            return AppContainer(profiles, steps, sensor, TrackingController(sensor, steps), healthSync, walks, recorder, calibration, MiuiStepSync(AndroidMiuiStepSource(context), db.miuiDao(), profiles), GoogleLocationPrompt(context))
         }
     }
 }

@@ -56,7 +56,7 @@ class WatchdogWorkerTest {
         healthSync = HealthConnectSync(health, db.healthDao(), profiles)
         val walks = WalkRepository(db.walkDao())
         val recorder = WalkRecorder(FakeLocationSource(), source, walks, profiles, StrideCalibrationUpdater(walks, profiles), CoroutineScope(Dispatchers.Default))
-        app.container = AppContainer(profiles, steps, source, TrackingController(source, steps), healthSync, walks, recorder, StrideCalibrationUpdater(walks, profiles), MiuiStepSync(FakeMiuiStepSource(), db.miuiDao(), profiles))
+        app.container = AppContainer(profiles, steps, source, TrackingController(source, steps), healthSync, walks, recorder, StrideCalibrationUpdater(walks, profiles), MiuiStepSync(FakeMiuiStepSource(), db.miuiDao(), profiles), { null })
     }
 
     @After

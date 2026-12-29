@@ -1,7 +1,9 @@
 package com.step.ui
 
+import android.app.Activity
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,7 +70,9 @@ import com.step.walk.AndroidLocationAccess
 import com.step.walk.LocationReadiness
 import com.step.walk.WalkState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -279,6 +283,8 @@ private fun DayRoute(container: AppContainer, day: LocalDate, isToday: Boolean, 
     DayDetailContent(day, isToday, state, onBack = onBack, contentPadding = padding, modifier = Modifier.fillMaxSize())
 }
 
+private const val GPS_ON_TIMEOUT_MILLIS = 5_000L
+
 @Composable
 internal fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWalk: (Long) -> Unit, onTooShort: () -> Unit) {
     val context = LocalContext.current
@@ -298,6 +304,34 @@ internal fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWa
     })
     val state by viewModel.state.collectAsStateWithLifecycle()
     val openLocationSettings = { SystemSettings.open(context, SystemSettings.locationSource()) }
+    val scope = rememberCoroutineScope()
+    var prompting by remember { mutableStateOf(false) }
+    var startAfterPrompt by rememberSaveable { mutableStateOf(false) }
+    val startWalk = { if (viewModel.start()) TrackingStarter.startWalkService(context) }
+    val prompt = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        refresh++
+        val start = startAfterPrompt && result.resultCode == Activity.RESULT_OK
+        startAfterPrompt = false
+        // GPS can come on a moment after the pop-up closes.
+        if (start) scope.launch {
+            val on = withTimeoutOrNull(GPS_ON_TIMEOUT_MILLIS) { AndroidLocationAccess.gpsEnabledChanges(context).first { it } }
+            if (on == true) startWalk()
+        }
+    }
+    fun turnOnLocation(thenStart: Boolean, withoutPrompt: () -> Unit) {
+        if (prompting) return
+        prompting = true
+        scope.launch {
+            val sender = container.locationPrompt.sender()
+            if (sender != null) {
+                startAfterPrompt = thenStart
+                prompt.launch(IntentSenderRequest.Builder(sender).build())
+            } else {
+                withoutPrompt()
+            }
+            prompting = false
+        }
+    }
     WalkContent(
         state = state,
         readiness = readiness,
@@ -305,8 +339,8 @@ internal fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWa
         actions = WalkActions(
             onPrimary = {
                 when (readiness) {
-                    LocationReadiness.READY -> if (viewModel.start()) TrackingStarter.startWalkService(context)
-                    LocationReadiness.SERVICES_OFF -> askToTurnOn = true
+                    LocationReadiness.READY -> startWalk()
+                    LocationReadiness.SERVICES_OFF -> turnOnLocation(thenStart = true) { askToTurnOn = true }
                     LocationReadiness.NEEDS_PERMISSION -> launcher.launch(AndroidLocationAccess.permissions)
                     LocationReadiness.NEEDS_PRECISE ->
                         if (blocked) SystemSettings.open(context, SystemSettings.appDetails(context)) else launcher.launch(AndroidLocationAccess.permissions)
@@ -315,7 +349,7 @@ internal fun WalkRoute(container: AppContainer, padding: PaddingValues, onOpenWa
                 }
             },
             onTarget = viewModel::setTarget,
-            onTurnOnLocation = openLocationSettings,
+            onTurnOnLocation = { turnOnLocation(thenStart = false, openLocationSettings) },
             onPause = { viewModel.pause() },
             onResume = { viewModel.resume() },
             onStop = { viewModel.stop { saved -> if (saved != null) onOpenWalk(saved) else onTooShort() } },

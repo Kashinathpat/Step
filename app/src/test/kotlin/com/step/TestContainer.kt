@@ -11,6 +11,7 @@ import com.step.miui.MiuiStepSync
 import com.step.tracking.FakeStepSensorSource
 import com.step.tracking.TrackingController
 import com.step.walk.FakeLocationSource
+import com.step.walk.LocationPrompt
 import com.step.walk.StrideCalibrationUpdater
 import com.step.walk.WalkRecorder
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +22,7 @@ fun testContainer(
     profiles: ProfileRepository,
     sensor: FakeStepSensorSource = FakeStepSensorSource(),
     location: FakeLocationSource = FakeLocationSource(),
+    locationPrompt: LocationPrompt = LocationPrompt { null },
 ): AppContainer {
     val steps = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles)
     val walks = WalkRepository(db.walkDao())
@@ -30,5 +32,6 @@ fun testContainer(
         profiles, steps, sensor, TrackingController(sensor, steps),
         HealthConnectSync(FakeHealthDataSource(), db.healthDao(), profiles), walks, recorder, calibration,
         MiuiStepSync(FakeMiuiStepSource(), db.miuiDao(), profiles),
+        locationPrompt,
     )
 }

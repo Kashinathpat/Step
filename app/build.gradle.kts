@@ -17,8 +17,8 @@ android {
         applicationId = "com.step"
         minSdk = 29
         targetSdk = 37
-        versionCode = 38
-        versionName = "1.9.8"
+        versionCode = 39
+        versionName = "1.9.9"
         manifestPlaceholders["appLabel"] = "Step"
     }
 
@@ -72,6 +72,10 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.health.connect)
+    implementation(libs.play.services.location)
+    constraints {
+        implementation(libs.androidx.fragment) { because("play-services brings a version too old for activity results") }
+    }
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
     implementation(libs.androidx.room.runtime)

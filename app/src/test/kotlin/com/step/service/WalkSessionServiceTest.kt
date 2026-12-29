@@ -64,7 +64,7 @@ class WalkSessionServiceTest {
         app.container = AppContainer(
             profiles, steps, sensor, TrackingController(sensor, steps),
             HealthConnectSync(FakeHealthDataSource(), db.healthDao(), profiles), walks, recorder,
-            StrideCalibrationUpdater(walks, profiles), MiuiStepSync(FakeMiuiStepSource(), db.miuiDao(), profiles),
+            StrideCalibrationUpdater(walks, profiles), MiuiStepSync(FakeMiuiStepSource(), db.miuiDao(), profiles), { null },
         )
     }
 
