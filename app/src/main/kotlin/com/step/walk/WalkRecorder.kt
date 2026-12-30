@@ -7,7 +7,6 @@ import com.step.data.WalkRepository
 import com.step.data.WalkSessionEntity
 import com.step.domain.CounterReading
 import com.step.domain.GpsTrackFilter
-import com.step.domain.StrideCalibrator
 import com.step.domain.WalkSample
 import com.step.domain.WalkMath
 import com.step.domain.WalkSnapshot
@@ -245,9 +244,7 @@ class WalkRecorder(
             return null
         }
         val moving = WalkMath.movingMillis(walk.points)
-        val sample = WalkSample(walk.steps, moving, distance)
-        val usable = StrideCalibrator.isValid(profiles.current(), sample)
-        val updated = calibration.apply(sample)
+        val calibratedTo = calibration.learnFrom(WalkSample(walk.steps, moving, distance))
         return walks.finishDraft(
             WalkSessionEntity(
                 startMillis = walk.startMillis,
@@ -255,7 +252,7 @@ class WalkRecorder(
                 distanceMeters = distance,
                 steps = walk.steps,
                 movingMillis = moving,
-                calibratedTo = if (usable) updated.factor else null,
+                calibratedTo = calibratedTo,
             ),
             walk.points,
         )

@@ -66,7 +66,7 @@ fun WalkDetailContent(state: WalkDetailState, onBack: () -> Unit, onDelete: () -
 }
 
 private fun strideNote(session: WalkSessionEntity): String =
-    if (session.calibratedTo != null) "This walk fine-tuned your all-day distance." else "Too short or uneven to tune your all-day distance."
+    if (session.calibratedTo != null) "This walk fine-tuned your all-day distance." else "Not used for your all-day distance. It was too short, or its step length was unlike your other walks."
 
 @Composable
 private fun Header(state: WalkDetailState, onBack: () -> Unit, onDelete: () -> Unit) {

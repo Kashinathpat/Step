@@ -1,5 +1,6 @@
 package com.step.domain
 
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -32,11 +33,19 @@ object StrideCalibrator {
     private const val HIGH_CONFIDENCE_WALKS = 5
     private const val MEDIUM_CONFIDENCE_WALKS = 3
     private const val HIGH_CONFIDENCE_SPREAD = 0.06
+    private const val MIN_WALKS_FOR_USUAL = 5
+    private const val MAX_DIFFERENCE = 0.2
     private val SPEED_RANGE = 0.6..4.5
+
+    private data class Measured(val cadence: Double, val ratio: Double, val distanceMeters: Double)
 
     private class Point(val cadence: Double, val ratio: Double, val weight: Double)
 
-    fun isValid(profile: Profile, sample: WalkSample): Boolean = point(profile, sample, 1.0) != null
+    // Whether the newest walk in the list is one the calibration learns from.
+    fun usesNewest(profile: Profile, walksNewestFirst: List<WalkSample>): Boolean {
+        val newest = walksNewestFirst.firstOrNull()?.let { measure(profile, it) } ?: return false
+        return newest in typical(walksNewestFirst.mapNotNull { measure(profile, it) })
+    }
 
     // Newest walk first. Each walk is compared with the uncalibrated stride at its own cadence, so
     // recomputing from saved walks always gives the same answer regardless of the current calibration.
@@ -77,23 +86,27 @@ object StrideCalibrator {
         )
     }
 
-    private fun points(profile: Profile, walksNewestFirst: List<WalkSample>): List<Point> {
-        val points = ArrayList<Point>()
-        for (walk in walksNewestFirst) {
-            val rank = points.size
-            point(profile, walk, RECENCY.pow(rank))?.let { points += it }
+    private fun points(profile: Profile, walksNewestFirst: List<WalkSample>): List<Point> =
+        typical(walksNewestFirst.mapNotNull { measure(profile, it) }).mapIndexed { rank, walk ->
+            val weight = min(walk.distanceMeters, MAX_WALK_KM * 1000) / 1000.0 * RECENCY.pow(rank)
+            Point(walk.cadence, walk.ratio.coerceIn(0.7, 1.3), max(weight, 1e-6))
         }
-        return points
+
+    // A step length far from the usual one points to miscounted steps or bad GPS. Without a clear usual, every walk counts.
+    private fun typical(walks: List<Measured>): List<Measured> {
+        if (walks.size < MIN_WALKS_FOR_USUAL) return walks
+        val sorted = walks.map { it.ratio }.sorted()
+        val usual = (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2
+        val near = walks.filter { abs(it.ratio / usual - 1) <= MAX_DIFFERENCE }
+        return if (near.size * 2 > walks.size) near else walks
     }
 
-    private fun point(profile: Profile, walk: WalkSample, recency: Double): Point? {
+    private fun measure(profile: Profile, walk: WalkSample): Measured? {
         if (profile.manualStrideCm != null) return null
         if (walk.steps < MIN_STEPS || walk.distanceMeters < MIN_DISTANCE_METERS || walk.movingMillis <= 0) return null
         if (walk.distanceMeters / (walk.movingMillis / 1000.0) !in SPEED_RANGE) return null
         val cadence = StrideModel.cadence(walk.steps, walk.movingMillis)
-        val measured = walk.distanceMeters / walk.steps
-        val ratio = (measured / StrideModel.priorStrideMeters(profile, cadence)).coerceIn(0.7, 1.3)
-        val weight = min(walk.distanceMeters, MAX_WALK_KM * 1000) / 1000.0 * recency
-        return Point(cadence, ratio, max(weight, 1e-6))
+        val stride = walk.distanceMeters / walk.steps
+        return Measured(cadence, stride / StrideModel.priorStrideMeters(profile, cadence), walk.distanceMeters)
     }
 }

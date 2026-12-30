@@ -137,4 +137,15 @@ class StrideCalibrationUpdaterTest {
         profiles.save(profile.copy(manualStrideCm = 80f))
         assertEquals(CalibrationInfo.NONE, updater.observeInfo().first())
     }
+
+    @Test
+    fun anUnusualWalkChangesNothing() = runTest {
+        repeat(6) { save(sample(1.05), 1_000L * (it + 1)) }
+        val before = updater.apply()
+        assertEquals(null, updater.learnFrom(sample(0.70)))
+        assertEquals(before, Calibration(profiles.current().strideCalibration, profiles.current().strideSlope))
+        val learned = updater.learnFrom(sample(1.10))
+        assertEquals(profiles.current().strideCalibration, learned)
+        assertTrue(learned!! > before.factor)
+    }
 }

@@ -93,19 +93,19 @@ class StrideCalibratorTest {
 
     @Test
     fun untrustworthyWalksAreSkipped() {
-        assertFalse(StrideCalibrator.isValid(profile, WalkSample(200, 300_000, 400.0)))
-        assertFalse(StrideCalibrator.isValid(profile, WalkSample(1400, 700_000, 200.0)))
-        assertFalse(StrideCalibrator.isValid(profile, WalkSample(1400, 0, 1000.0)))
-        assertFalse(StrideCalibrator.isValid(profile, WalkSample(1400, 700_000, 100_000.0)))
-        assertFalse(StrideCalibrator.isValid(profile, WalkSample(1400, 7_000_000, 1000.0)))
-        assertTrue(StrideCalibrator.isValid(profile, walk(100.0)))
+        assertFalse(StrideCalibrator.usesNewest(profile, listOf(WalkSample(200, 300_000, 400.0))))
+        assertFalse(StrideCalibrator.usesNewest(profile, listOf(WalkSample(1400, 700_000, 200.0))))
+        assertFalse(StrideCalibrator.usesNewest(profile, listOf(WalkSample(1400, 0, 1000.0))))
+        assertFalse(StrideCalibrator.usesNewest(profile, listOf(WalkSample(1400, 700_000, 100_000.0))))
+        assertFalse(StrideCalibrator.usesNewest(profile, listOf(WalkSample(1400, 7_000_000, 1000.0))))
+        assertTrue(StrideCalibrator.usesNewest(profile, listOf(walk(100.0))))
     }
 
     @Test
     fun manualStrideDisablesCalibration() {
         val manual = profile.copy(manualStrideCm = 80f)
         assertNull(StrideCalibrator.fit(manual, listOf(walk(100.0))))
-        assertFalse(StrideCalibrator.isValid(manual, walk(100.0)))
+        assertFalse(StrideCalibrator.usesNewest(manual, listOf(walk(100.0))))
         assertEquals(CalibrationInfo.NONE, StrideCalibrator.info(manual, listOf(walk(100.0))))
     }
 
@@ -142,5 +142,42 @@ class StrideCalibratorTest {
         val walks = List(8) { walk(100.0, 1500.0, if (it % 2 == 0) 0.80 else 1.25) }
         assertEquals(Confidence.MEDIUM, StrideCalibrator.info(profile, walks).confidence)
         assertNotNull(StrideCalibrator.fit(profile, walks))
+    }
+
+    // Steps, km and moving pace of real walks. Two of them have miscounted steps.
+    private fun real(steps: Int, km: Double, secondsPerKm: Int) = WalkSample(steps, (km * secondsPerKm * 1000).toLong(), km * 1000)
+    private val normalWalks = listOf(
+        real(4984, 3.35, 893), real(3689, 2.75, 766), real(4683, 3.64, 708), real(6873, 4.90, 778),
+        real(3870, 2.73, 876), real(9828, 7.58, 716), real(6785, 4.62, 903), real(10815, 8.23, 788),
+    )
+    private val tooManySteps = real(8290, 4.53, 861)
+    private val shaken = real(2015, 0.69, 859)
+
+    @Test
+    fun walksFarFromTheUsualStepLengthAreIgnored() {
+        assertEquals(StrideCalibrator.fit(profile, normalWalks), StrideCalibrator.fit(profile, listOf(tooManySteps, shaken) + normalWalks))
+        assertEquals(StrideCalibrator.info(profile, normalWalks), StrideCalibrator.info(profile, listOf(tooManySteps, shaken) + normalWalks))
+        assertFalse(StrideCalibrator.usesNewest(profile, listOf(tooManySteps) + normalWalks))
+        assertFalse(StrideCalibrator.usesNewest(profile, listOf(shaken) + normalWalks))
+    }
+
+    @Test
+    fun everyNormalWalkIsStillUsed() {
+        normalWalks.forEach { assertTrue(StrideCalibrator.usesNewest(profile, listOf(it) + (normalWalks - it))) }
+        assertEquals(normalWalks.size, StrideCalibrator.info(profile, normalWalks).walks)
+    }
+
+    @Test
+    fun withFewWalksThereIsNoUsualToCompareWith() {
+        assertTrue(StrideCalibrator.usesNewest(profile, listOf(tooManySteps) + normalWalks.take(3)))
+        assertFalse(StrideCalibrator.usesNewest(profile, listOf(tooManySteps) + normalWalks.take(4)))
+    }
+
+    @Test
+    fun aLastingChangeOfStrideIsLearnedInTheEnd() {
+        val old = List(20) { walk(100.0, 3000.0, 1.0) }
+        val longer = walk(100.0, 3000.0, 1.28)
+        assertFalse(StrideCalibrator.usesNewest(profile, listOf(longer) + old))
+        assertTrue(StrideCalibrator.usesNewest(profile, List(12) { longer } + old.take(8)))
     }
 }

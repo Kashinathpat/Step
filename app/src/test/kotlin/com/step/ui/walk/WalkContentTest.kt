@@ -346,7 +346,7 @@ class WalkDetailContentTest {
     @Test
     fun anUnusableWalkExplainsWhy() {
         show(shown.copy(session = session.copy(calibratedTo = null)))
-        rule.onNodeWithText("Too short or uneven to tune your all-day distance.").assertIsDisplayed()
+        rule.onNodeWithText("Not used for your all-day distance. It was too short, or its step length was unlike your other walks.").assertIsDisplayed()
     }
 
     @Test
