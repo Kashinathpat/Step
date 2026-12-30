@@ -68,8 +68,8 @@ class HistoryPeriodsTest {
         )
         val summary = HistoryPeriods.summarize(days, 8_000, wednesday)
         assertEquals(20_000, summary.totalSteps)
-        assertEquals(7_000, summary.averageSteps)
-        assertEquals(true, summary.todayLeftOut)
+        assertEquals("today counts too", 6_666, summary.averageSteps)
+        assertEquals(2, summary.finishedDays)
         assertEquals(3, summary.countedDays)
         assertEquals(1, summary.goalDays)
         assertEquals(wednesday.minusDays(2), summary.bestDay?.date)
@@ -125,11 +125,10 @@ class HistoryPeriodsTest {
     }
 
     @Test
-    fun todayCountsInTheAverageOnlyWhenItIsAlone() {
+    fun todayAloneIsItsOwnAverage() {
         val summary = HistoryPeriods.summarize(listOf(total(wednesday, 3_000)), 8_000, wednesday)
         assertEquals(3_000, summary.averageSteps)
         assertEquals(0, summary.finishedDays)
-        assertEquals(false, summary.todayLeftOut)
     }
 
     @Test
@@ -137,7 +136,6 @@ class HistoryPeriodsTest {
         val days = listOf(total(wednesday.minusDays(9), 4_000), total(wednesday.minusDays(8), 6_000))
         val summary = HistoryPeriods.summarize(days, 8_000, wednesday)
         assertEquals(5_000, summary.averageSteps)
-        assertEquals(false, summary.todayLeftOut)
     }
 
     @Test
@@ -146,11 +144,11 @@ class HistoryPeriodsTest {
             DayTotal(wednesday.minusDays(offset), DayStats(steps, km * 1000, kcal, minutes * 60_000, emptyList()))
         val summary = HistoryPeriods.summarize(listOf(day(1, 5_000, 4.0, 150.0, 60), day(0, 7_000, 6.0, 250.0, 100)), 8_000, wednesday)
         assertEquals(10.0, summary.totalDistanceMeters / 1000, 1e-9)
-        assertEquals(4.0, summary.averageDistanceMeters / 1000, 1e-9)
+        assertEquals(5.0, summary.averageDistanceMeters / 1000, 1e-9)
         assertEquals(400.0, summary.totalKcal, 1e-9)
-        assertEquals(150.0, summary.averageKcal, 1e-9)
+        assertEquals(200.0, summary.averageKcal, 1e-9)
         assertEquals(160 * 60_000L, summary.totalActiveMillis)
-        assertEquals(60 * 60_000L, summary.averageActiveMillis)
+        assertEquals(80 * 60_000L, summary.averageActiveMillis)
     }
 }
 

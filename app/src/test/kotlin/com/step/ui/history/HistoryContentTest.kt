@@ -76,10 +76,10 @@ class HistoryContentTest {
     @Test
     fun showsTotalsAndAveragesForEveryMetric() {
         show(weekState())
-        metric("Steps", "18,000", "7,000 a day")
-        metric("Distance", "13.50 km", "5.25 km a day")
-        metric("Calories", "720 kcal", "280 a day")
-        metric("Active time", "3h 00m", "1h 10m a day")
+        metric("Steps", "18,000", "6,000 a day")
+        metric("Distance", "13.50 km", "4.50 km a day")
+        metric("Calories", "720 kcal", "240 a day")
+        metric("Active time", "3h 00m", "1h 00m a day")
     }
 
     private fun metric(vararg texts: String) = rule.onNode(texts.map { hasText(it) }.reduce { a, b -> a and b }).assertIsDisplayed()
@@ -87,9 +87,9 @@ class HistoryContentTest {
     @Test
     fun theAverageLeadsWithItsTrend() {
         show(weekState().copy(previousAverage = 5_000))
-        rule.onNodeWithText("7,000").assertIsDisplayed()
-        rule.onNodeWithText("average a day, without today").assertIsDisplayed()
-        rule.onNodeWithText("+40% on week before").assertIsDisplayed()
+        rule.onNodeWithText("6,000").assertIsDisplayed()
+        rule.onNodeWithText("average a day").assertIsDisplayed()
+        rule.onNodeWithText("+20% on week before").assertIsDisplayed()
     }
 
     @Test

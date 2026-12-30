@@ -25,9 +25,7 @@ data class HistorySummary(
     val countedDays: Int,
     val finishedDays: Int,
     val bestStreak: Int,
-) {
-    val todayLeftOut: Boolean get() = finishedDays in 1 until countedDays
-}
+)
 
 object HistoryPeriods {
     // offset 0 is the period containing today; each step back is one earlier period.
@@ -43,27 +41,29 @@ object HistoryPeriods {
             }
         }
 
-    // Days before the first steps do not count. Today is left out of averages until it is over, unless it is the only day.
+    // Days before the first steps do not count.
     fun summarize(days: List<DayTotal>, goal: Int, today: LocalDate): HistorySummary {
         val elapsed = days.filter { !it.date.isAfter(today) }
         val first = elapsed.firstOrNull { it.stats.steps > 0 }?.date
         val counted = if (first == null) emptyList() else elapsed.filter { !it.date.isBefore(first) }
-        val finished = counted.filter { it.date.isBefore(today) }
-        val averaged = finished.ifEmpty { counted }
-        val n = averaged.size.coerceAtLeast(1)
+        val n = counted.size.coerceAtLeast(1)
+        val totalSteps = counted.sumOf { it.stats.steps }
+        val totalDistance = counted.sumOf { it.stats.distanceMeters }
+        val totalKcal = counted.sumOf { it.stats.activeKcal }
+        val totalActive = counted.sumOf { it.stats.activeMillis }
         return HistorySummary(
-            totalSteps = counted.sumOf { it.stats.steps },
-            averageSteps = averaged.sumOf { it.stats.steps } / n,
-            totalDistanceMeters = counted.sumOf { it.stats.distanceMeters },
-            averageDistanceMeters = averaged.sumOf { it.stats.distanceMeters } / n,
-            totalKcal = counted.sumOf { it.stats.activeKcal },
-            averageKcal = averaged.sumOf { it.stats.activeKcal } / n,
-            totalActiveMillis = counted.sumOf { it.stats.activeMillis },
-            averageActiveMillis = averaged.sumOf { it.stats.activeMillis } / n,
+            totalSteps = totalSteps,
+            averageSteps = totalSteps / n,
+            totalDistanceMeters = totalDistance,
+            averageDistanceMeters = totalDistance / n,
+            totalKcal = totalKcal,
+            averageKcal = totalKcal / n,
+            totalActiveMillis = totalActive,
+            averageActiveMillis = totalActive / n,
             bestDay = counted.filter { it.stats.steps > 0 }.maxByOrNull { it.stats.steps },
             goalDays = counted.count { GoalProgress(it.stats.steps, goal).reached },
             countedDays = counted.size,
-            finishedDays = finished.size,
+            finishedDays = counted.count { it.date.isBefore(today) },
             bestStreak = bestStreak(counted, goal),
         )
     }

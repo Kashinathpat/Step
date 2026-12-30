@@ -168,7 +168,7 @@ private fun PeriodCard(state: HistoryState, summary: HistorySummary, selected: I
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(Formatters.steps(summary.averageSteps, locale), style = MaterialTheme.typography.displayMedium)
-                Text(if (summary.todayLeftOut) "average a day, without today" else "average a day", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
+                Text("average a day", style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
             }
             trendLabel(state, locale)?.let {
                 val up = it.startsWith("+")
