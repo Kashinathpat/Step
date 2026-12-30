@@ -82,12 +82,12 @@ class StepRepository(
         val fromMillis = startMillis(from, z)
         val toMillis = startMillis(to.plusDays(1), z)
         return combine(
-            profiles.profile,
+            profiles.history,
             dao.observeMinutes(fromMillis, toMillis),
             dao.observeOffsets(from.toEpochDay(), to.toEpochDay()),
             health.observeHours(fromMillis, toMillis),
             miui.observeHours(fromMillis, toMillis),
-        ) { profile, minutes, offsets, hcHours, miuiHours ->
+        ) { history, minutes, offsets, hcHours, miuiHours ->
             val ownByDay = minutes.groupBy { dayOf(it.minuteStart, z) }
             val externalByDay = external(hcHours, miuiHours).entries.groupBy({ dayOf(it.key, z) }, { it.key to it.value })
             val offsetByDay = offsets.associate { it.epochDay to it.steps }
@@ -98,7 +98,7 @@ class StepRepository(
                     offsetSteps = offsetByDay[date.toEpochDay()] ?: 0,
                     zone = z,
                 )
-                DayTotal(date, DayStatsCalculator.calculate(merged.minutes, profile, merged.offsetSteps))
+                DayTotal(date, DayStatsCalculator.calculate(merged.minutes, history.on(date), merged.offsetSteps))
             }.toList()
         }
     }

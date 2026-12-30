@@ -22,6 +22,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
 class ProfileRepositoryTest {
@@ -162,5 +163,75 @@ class ProfileRepositoryTest {
         assertTrue(repo.autoPause.first())
         repo.setAutoPause(false)
         assertFalse(repo.autoPause.first())
+    }
+
+    private var today = LocalDate.of(2026, 12, 28)
+
+    private suspend fun usedRepo() = memoryProfileRepository { today }.apply {
+        save(Profile(180f, 81f, Sex.FEMALE, 9_000, 1.05f, 79.5f, -0.0012f))
+        markOnboarded()
+    }
+
+    @Test
+    fun aChangeKeepsTheOldValuesForFinishedDays() = runTest {
+        val repo = usedRepo()
+        val old = repo.current()
+        repo.setCalibration(Calibration(0.98f, 0.003f))
+        val history = repo.history.first()
+        assertEquals(old.copy(dailyGoal = Profile().dailyGoal), history.on(today.minusDays(1)))
+        assertEquals(repo.current(), history.on(today))
+    }
+
+    @Test
+    fun onlyTheFirstChangeOfADayIsKept() = runTest {
+        val repo = usedRepo()
+        repo.setCalibration(Calibration(1.10f, 0f))
+        repo.setCalibration(Calibration(1.20f, 0f))
+        assertEquals(1.05f, repo.history.first().on(today.minusDays(1)).strideCalibration, 0f)
+        today = today.plusDays(3)
+        repo.setCalibration(Calibration(1.30f, 0f))
+        val history = repo.history.first()
+        assertEquals(1.05f, history.on(today.minusDays(4)).strideCalibration, 0f)
+        assertEquals("a day ends with its last value", 1.20f, history.on(today.minusDays(3)).strideCalibration, 0f)
+        assertEquals(1.20f, history.on(today.minusDays(1)).strideCalibration, 0f)
+        assertEquals(1.30f, history.on(today).strideCalibration, 0f)
+    }
+
+    @Test
+    fun resettingAndUndoingLeavesEveryDayAsItWas() = runTest {
+        val repo = usedRepo()
+        val backup = repo.resetCalibration(5)
+        assertEquals(1.05f, repo.history.first().on(today.minusDays(1)).strideCalibration, 0f)
+        repo.restoreCalibration(backup)
+        assertEquals(1.05f, repo.history.first().on(today.minusDays(1)).strideCalibration, 0f)
+        assertEquals(1.05f, repo.history.first().on(today).strideCalibration, 0f)
+    }
+
+    @Test
+    fun aNewGoalOrTheSameValuesKeepNothing() = runTest {
+        val repo = usedRepo()
+        repo.save(repo.current().copy(dailyGoal = 12_000))
+        repo.save(repo.current())
+        assertEquals(emptyMap<LocalDate, Profile>(), repo.history.first().past)
+    }
+
+    @Test
+    fun valuesEnteredDuringSetupApplyToImportedDays() = runTest {
+        val repo = memoryProfileRepository { today }
+        repo.save(Profile(heightCm = 190f))
+        repo.markOnboarded()
+        assertEquals(190f, repo.history.first().on(today.minusDays(30)).heightCm)
+    }
+
+    @Test
+    fun anEntryFromAWrongFutureDateIsDropped() = runTest {
+        val repo = usedRepo()
+        val real = today
+        today = real.plusYears(1)
+        repo.setCalibration(Calibration(1.10f, 0f))
+        today = real
+        repo.setCalibration(Calibration(1.20f, 0f))
+        assertEquals(setOf(real), repo.history.first().past.keys)
+        assertEquals(1.20f, repo.history.first().on(real).strideCalibration, 0f)
     }
 }

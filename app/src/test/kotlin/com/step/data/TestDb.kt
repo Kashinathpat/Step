@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.core.DataStore
 import android.content.Context
 import androidx.room.Room
+import java.time.LocalDate
 
 fun inMemoryDb(context: Context): StepDatabase =
     Room.inMemoryDatabaseBuilder(context, StepDatabase::class.java).allowMainThreadQueries().build()
@@ -22,4 +23,4 @@ private class MemoryPreferences : DataStore<Preferences> {
         mutex.withLock { transform(state.value).also { state.value = it } }
 }
 
-fun memoryProfileRepository() = ProfileRepository(MemoryPreferences())
+fun memoryProfileRepository(today: () -> LocalDate = LocalDate::now) = ProfileRepository(MemoryPreferences(), today)

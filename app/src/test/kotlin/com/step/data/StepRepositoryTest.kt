@@ -4,6 +4,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.step.domain.Calibration
 import com.step.domain.CounterReading
 import com.step.domain.DeltaResult
 import com.step.domain.MinuteAllocation
@@ -38,7 +39,7 @@ class StepRepositoryTest {
     @Before
     fun setUp() = runTest {
         db = inMemoryDb(ApplicationProvider.getApplicationContext())
-        profiles = memoryProfileRepository()
+        profiles = memoryProfileRepository { day }
         profiles.save(Profile(heightCm = 180f, weightKg = 70f, sex = Sex.MALE))
         repo = StepRepository(db.stepDao(), db.healthDao(), db.miuiDao(), profiles, zone = { zone })
     }
@@ -114,6 +115,22 @@ class StepRepositoryTest {
         profiles.save(Profile(heightCm = 200f, weightKg = 70f, sex = Sex.MALE))
         val after = repo.observeDay(day).first().distanceMeters
         assertEquals(before * 200 / 180, after, 0.5)
+    }
+
+    @Test
+    fun aNewStrideChangesTodayButNotFinishedDays() = runTest {
+        profiles.markOnboarded()
+        val yesterday = day.minusDays(1)
+        repo.record(result(MinuteAllocation(at(yesterday, 12), 1000, 600_000), MinuteAllocation(at(day, 12), 1000, 600_000)))
+        putHc(day.minusDays(10), 9, 2000)
+        suspend fun totals() = repo.observeDays(day.minusDays(10), day).first().map { it.stats }
+        val before = totals()
+        profiles.setCalibration(Calibration(0.9f, 0f))
+        profiles.save(profiles.current().copy(weightKg = 90f))
+        val after = totals()
+        assertEquals("finished days stay the same", before.dropLast(1), after.dropLast(1))
+        assertEquals(before.last().distanceMeters * 0.9, after.last().distanceMeters, 0.5)
+        assertTrue(after.last().activeKcal > before.last().activeKcal)
     }
 
     private suspend fun putHc(date: LocalDate, hour: Int, steps: Int) {

@@ -2,6 +2,7 @@ package com.step.data
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -16,6 +17,7 @@ import com.step.domain.Appearance
 import com.step.domain.Calibration
 import com.step.domain.MotionMode
 import com.step.domain.Profile
+import com.step.domain.ProfileHistory
 import com.step.domain.Sex
 import com.step.domain.ThemeMode
 import com.step.domain.WidgetOptions
@@ -23,26 +25,23 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 
 private val Context.profileStore: DataStore<Preferences> by preferencesDataStore("profile")
 
 class CalibrationBackup(val calibration: Calibration, val sinceMillis: Long)
 
-class ProfileRepository(private val store: DataStore<Preferences>) {
+class ProfileRepository(
+    private val store: DataStore<Preferences>,
+    private val today: () -> LocalDate = LocalDate::now,
+) {
     constructor(context: Context) : this(context.applicationContext.profileStore)
 
-    val profile: Flow<Profile> = store.data.map { prefs ->
-        val defaults = Profile()
-        Profile(
-            heightCm = prefs[HEIGHT] ?: defaults.heightCm,
-            weightKg = prefs[WEIGHT] ?: defaults.weightKg,
-            sex = prefs[SEX]?.let { runCatching { Sex.valueOf(it) }.getOrNull() } ?: defaults.sex,
-            dailyGoal = prefs[GOAL] ?: defaults.dailyGoal,
-            strideCalibration = prefs[CALIBRATION] ?: defaults.strideCalibration,
-            manualStrideCm = prefs[MANUAL_STRIDE],
-            strideSlope = prefs[STRIDE_SLOPE] ?: defaults.strideSlope,
-        )
-    }.distinctUntilChanged()
+    val profile: Flow<Profile> = store.data.map(::profileOf).distinctUntilChanged()
+
+    val history: Flow<ProfileHistory> = store.data
+        .map { prefs -> ProfileHistory(profileOf(prefs), prefs[PAST_PROFILES].orEmpty().associate(::decodePast)) }
+        .distinctUntilChanged()
 
     val lastHealthSync: Flow<Long?> = store.data.map { it[LAST_HEALTH_SYNC] }
 
@@ -71,7 +70,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
     suspend fun current(): Profile = profile.first()
 
     suspend fun save(profile: Profile) {
-        store.edit { prefs ->
+        changeProfile { prefs ->
             prefs[HEIGHT] = profile.heightCm
             prefs[WEIGHT] = profile.weightKg
             prefs[SEX] = profile.sex.name
@@ -86,7 +85,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
     val calibrationSince: Flow<Long> = store.data.map { it[CALIBRATION_SINCE] ?: 0L }
 
     suspend fun setCalibration(calibration: Calibration) {
-        store.edit {
+        changeProfile {
             it[CALIBRATION] = calibration.factor
             it[STRIDE_SLOPE] = calibration.slopePerSpm
         }
@@ -101,7 +100,7 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
     }
 
     suspend fun restoreCalibration(backup: CalibrationBackup) {
-        store.edit {
+        changeProfile {
             it[CALIBRATION] = backup.calibration.factor
             it[STRIDE_SLOPE] = backup.calibration.slopePerSpm
             it[CALIBRATION_SINCE] = backup.sinceMillis
@@ -146,6 +145,18 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         store.edit { it[ONBOARDED] = 1 }
     }
 
+    // Finished days keep the values they were measured with, so the old ones are saved before the first change of a day.
+    private suspend fun changeProfile(change: (MutablePreferences) -> Unit) {
+        store.edit { prefs ->
+            val before = profileOf(prefs)
+            change(prefs)
+            if (prefs[ONBOARDED] != 1 || profileOf(prefs).copy(dailyGoal = before.dailyGoal) == before) return@edit
+            val day = today()
+            val past = prefs[PAST_PROFILES].orEmpty().filter { decodePast(it).first <= day }
+            if (past.none { decodePast(it).first == day }) prefs[PAST_PROFILES] = past.toSet() + encodePast(day, before)
+        }
+    }
+
     private companion object {
         val HEIGHT = floatPreferencesKey("height_cm")
         val WEIGHT = floatPreferencesKey("weight_kg")
@@ -165,6 +176,36 @@ class ProfileRepository(private val store: DataStore<Preferences>) {
         val FINISHED_SETUP = stringSetPreferencesKey("finished_setup")
         val AUTO_PAUSE = booleanPreferencesKey("auto_pause")
         val STEP_NOTIFICATION = booleanPreferencesKey("step_notification")
+        val PAST_PROFILES = stringSetPreferencesKey("past_profiles")
+
+        fun profileOf(prefs: Preferences): Profile {
+            val defaults = Profile()
+            return Profile(
+                heightCm = prefs[HEIGHT] ?: defaults.heightCm,
+                weightKg = prefs[WEIGHT] ?: defaults.weightKg,
+                sex = prefs[SEX].toEnum(defaults.sex),
+                dailyGoal = prefs[GOAL] ?: defaults.dailyGoal,
+                strideCalibration = prefs[CALIBRATION] ?: defaults.strideCalibration,
+                manualStrideCm = prefs[MANUAL_STRIDE],
+                strideSlope = prefs[STRIDE_SLOPE] ?: defaults.strideSlope,
+            )
+        }
+
+        fun encodePast(until: LocalDate, profile: Profile): String = with(profile) {
+            listOf(until, heightCm, weightKg, sex, strideCalibration, strideSlope, manualStrideCm ?: "").joinToString(";")
+        }
+
+        fun decodePast(entry: String): Pair<LocalDate, Profile> {
+            val part = entry.split(";")
+            return LocalDate.parse(part[0]) to Profile(
+                heightCm = part[1].toFloat(),
+                weightKg = part[2].toFloat(),
+                sex = Sex.valueOf(part[3]),
+                strideCalibration = part[4].toFloat(),
+                strideSlope = part[5].toFloat(),
+                manualStrideCm = part[6].toFloatOrNull(),
+            )
+        }
 
         // Accent names saved by versions before 1.3.0.
         val LEGACY_ACCENTS = mapOf("SAGE" to Accent.FOREST, "TEAL" to Accent.OCEAN, "TERRACOTTA" to Accent.CLAY)
